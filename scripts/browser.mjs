@@ -204,6 +204,7 @@ try {
   assert.ok(fireBox && fireBox.x+fireBox.width<=844 && fireBox.y+fireBox.height<=390)
   await pad.setViewportSize({width:390,height:844})
   await pad.getByText('Rotate to landscape').waitFor()
+  await pad.waitForFunction(()=>!document.documentElement.classList.contains('match-active'))
   await pad.setViewportSize({width:1194,height:834})
   await pad.locator('#rotate').waitFor({state:'hidden'})
   await pad.getByRole('heading',{name:'Paused'}).waitFor()
