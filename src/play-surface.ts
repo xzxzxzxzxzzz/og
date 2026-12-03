@@ -31,11 +31,11 @@ export class PlaySurface {
     addEventListener('pagehide',interrupted)
     document.addEventListener('visibilitychange',()=>{ if (document.hidden) interrupted() })
     const portrait=matchMedia('(orientation: portrait)')
-    portrait.addEventListener('change',()=>{
-      if (this.active && portrait.matches && (navigator.maxTouchPoints>0 || host.classList.contains('touch'))) {
-        interrupted()
-      }
-    })
+    const pauseInPortrait=(matches: boolean)=>{
+      if (this.active && matches && (navigator.maxTouchPoints>0 || host.classList.contains('touch'))) interrupted()
+    }
+    portrait.addEventListener('change',event=>pauseInPortrait(event.matches))
+    addEventListener('resize',()=>pauseInPortrait(portrait.matches))
   }
 
   setActive(active: boolean) {
