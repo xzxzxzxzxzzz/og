@@ -27,6 +27,7 @@ const watch=page=>{
 }
 const waitText=(page,id,value)=>page.waitForFunction(([id,value])=>document.getElementById(id)?.textContent===value,[id,value])
 const menu=(page,label)=>page.getByRole('button',{name:label,exact:true}).click()
+const afterPaint=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
 await mkdir('artifacts',{recursive:true})
 try {
   const desktop=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1})
@@ -34,7 +35,8 @@ try {
   watch(page)
   await page.goto(base)
   await page.locator('canvas.world').waitFor()
-  await page.waitForFunction(()=>document.querySelector('canvas.world').width>200)
+  await page.waitForFunction(()=>document.querySelector('canvas.world').width>innerWidth*.5)
+  await afterPaint(page)
   await page.screenshot({path:`artifacts/${safari?'webkit':'chromium'}-menu.png`})
 
   await page.locator('[data-action=loadout]').click()
@@ -66,6 +68,9 @@ try {
   await page.locator('#scope-mask').waitFor()
   await page.keyboard.press('2')
   await waitText(page,'weapon-name','HUSH 12')
+  await menu(page,'Inspect weapon')
+  await waitText(page,'status','INSPECTING')
+  await page.screenshot({path:`artifacts/${safari?'webkit':'chromium'}-inspect.png`})
   await page.keyboard.press('3')
   await waitText(page,'weapon-name','FIELD KNIFE')
   await page.keyboard.press('Escape')
@@ -85,9 +90,11 @@ try {
   await page.waitForFunction(()=>document.querySelector('#timer').textContent!=='05:00')
   await menu(page,'Scoreboard')
   assert.equal(await page.locator('.table tbody tr').count(),10)
+  assert.equal(await page.locator('.table .you').count(),1)
+  await page.screenshot({path:`artifacts/${safari?'webkit':'chromium'}-scoreboard.png`})
   await menu(page,'Back')
   await page.screenshot({path:`artifacts/${safari?'webkit':'chromium'}-match.png`})
-  console.log('Desktop flow: WebGL, loadout, scope, switch, pause/resume, persisted graphics, bot match and scoreboard passed.')
+  console.log('Desktop flow: WebGL, loadout, scope, inspect, switch, pause/resume, persisted graphics, bot match and scoreboard passed.')
   await desktop.close()
 
   const mobile=await browser.newContext({viewport:{width:1024,height:768},hasTouch:true,isMobile:true,deviceScaleFactor:1})
@@ -109,6 +116,16 @@ try {
   const after=await pad.locator('[data-control=jump]').boundingBox()
   assert.ok(after.x<before.x-36,'HUD layout should persist across reload')
   await waitText(pad,'rounds','30')
+  assert.equal(await pad.evaluate(()=>{
+    const game=document.getElementById('game')
+    const blocked=['gesturestart','gesturechange','dblclick','contextmenu','selectstart','touchmove']
+      .every(type=>!game.dispatchEvent(new Event(type,{bubbles:true,cancelable:true})))
+    return blocked && getComputedStyle(game).touchAction==='none'
+  }),true)
+  await pad.getByRole('button',{name:'Pause',exact:true}).tap()
+  await pad.getByRole('heading',{name:'Paused'}).waitFor()
+  assert.equal(await pad.evaluate(()=>document.getElementById('game').dispatchEvent(new Event('gesturestart',{bubbles:true,cancelable:true}))),true)
+  await pad.getByRole('button',{name:'Resume',exact:true}).tap()
 
   if (!safari) {
     const cdp=await mobile.newCDPSession(pad)
@@ -121,12 +138,22 @@ try {
     const aim={x:678,y:320,id:3}
     const point=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
     await pad.screenshot({path:'artifacts/ipad-practice.png'})
+    const scale=await pad.evaluate(()=>visualViewport.scale)
+    await point('touchStart',[{x:516,y:167,id:5},{x:600,y:167,id:6}])
+    await point('touchMove',[{x:459,y:167,id:5},{x:668,y:167,id:6}])
+    await point('touchEnd',[])
+    assert.equal(await pad.evaluate(()=>visualViewport.scale),scale)
+    // Reset the view after the pinch probe also exercised the aim owner.
+    await menu(pad,'Pause')
+    await menu(pad,'Restart match')
+    await waitText(pad,'rounds','30')
     await point('touchStart',[aim])
     await point('touchMove',[{...aim,x:aim.x-121}])
     await point('touchEnd',[])
     await point('touchStart',[fire])
     await waitText(pad,'harbor-score','1')
     await point('touchEnd',[])
+    await pad.locator('#feed .feed-head i').waitFor()
     await menu(pad,'Pause')
     await menu(pad,'Restart match')
     await waitText(pad,'rounds','30')
@@ -141,16 +168,32 @@ try {
     await pad.getByRole('button',{name:'Reload',exact:true}).tap()
     await waitText(pad,'rounds','30')
     assert.notEqual(await pad.locator('#reserve').textContent(),initial)
-    console.log('iPad simulation: swipe-to-headshot, three simultaneous touch contacts, held fire, reload and HUD layout persistence passed.')
+    await point('touchStart',[fire])
+    await pad.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    await pad.getByRole('heading',{name:'Paused'}).waitFor()
+    await point('touchEnd',[])
+    await menu(pad,'Resume')
+    const afterBlur=await pad.locator('#rounds').textContent()
+    await pad.waitForTimeout(350)
+    assert.equal(await pad.locator('#rounds').textContent(),afterBlur)
+    console.log('iPad simulation: pinch suppression, interrupted fire, swipe-to-headshot, three simultaneous touch contacts, held fire, reload and HUD layout persistence passed.')
   }
   await pad.setViewportSize({width:844,height:390})
+  await pad.waitForFunction(()=>{
+    const canvas=document.querySelector('canvas.world')
+    return Math.abs(canvas.width/canvas.height-innerWidth/innerHeight)<.02 &&
+      document.querySelector('.move-stick').getBoundingClientRect().width<88
+  })
+  await afterPaint(pad)
   await pad.screenshot({path:`artifacts/${safari?'webkit':'chromium'}-phone.png`})
   const fireBox=await pad.locator('[data-control=fire]').boundingBox()
   assert.ok(fireBox && fireBox.x+fireBox.width<=844 && fireBox.y+fireBox.height<=390)
   await pad.setViewportSize({width:390,height:844})
   await pad.getByText('Rotate to landscape').waitFor()
+  await pad.waitForFunction(()=>!document.documentElement.classList.contains('match-active'))
   await pad.setViewportSize({width:1194,height:834})
   await pad.locator('#rotate').waitFor({state:'hidden'})
+  await pad.getByRole('heading',{name:'Paused'}).waitFor()
   await pad.waitForFunction(()=>!!navigator.serviceWorker.controller)
   testingOffline=true
   if (fixture) {
@@ -170,7 +213,7 @@ try {
   assert.deepEqual(errors,[])
 } catch (error) {
   for (const context of browser.contexts()) for (const page of context.pages()) {
-    await page.screenshot({path:'artifacts/failure.png',timeout:5000}).catch(()=>{})
+    await page.screenshot({path:`artifacts/failure-${safari?'webkit':'chromium'}.png`,timeout:5000}).catch(()=>{})
   }
   if (errors.length) console.error(errors)
   throw error

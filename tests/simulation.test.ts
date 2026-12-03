@@ -4,6 +4,7 @@ import { Match, STEP, type Events } from '../src/simulation.ts'
 import { arsenal, equip, reload, trigger, updateWeapon, damageFor } from '../src/weapons.ts'
 import { blankCommand } from '../src/network.ts'
 import { move, trace } from '../src/physics.ts'
+import { intersectActor } from '../src/hit-volume.ts'
 import { navX, navZ, route } from '../src/navigation.ts'
 import type { Settings } from '../src/settings.ts'
 
@@ -139,5 +140,45 @@ test('semi-automatic pistols require a new fire press',()=>{
   for(let i=0;i<180;i++) m.step({...blankCommand(),fire:true})
   assert.equal(m.player.arm.ammo.hush.rounds,11)
   m.step({...blankCommand(),fire:true,pressFire:true})
+  assert.equal(m.player.arm.ammo.hush.rounds,10)
+})
+
+test('hit volumes follow yaw and exclude corners around the head',()=>{
+  const actor={...body(0,0),yaw:0}
+  const hit={distance:Infinity,head:false}
+  const straight={x:.148,y:1.732,z:4,dx:0,dy:0,dz:-1}
+  intersectActor(straight,actor,10,hit)
+  assert.equal(hit.distance,Infinity)
+  intersectActor({...straight,x:0,y:1.62},actor,10,hit)
+  assert.ok(hit.head)
+  intersectActor({...straight,x:.24,y:1.14},actor,10,hit)
+  assert.ok(Number.isFinite(hit.distance))
+  assert.equal(hit.head,false)
+  actor.yaw=Math.PI/2
+  intersectActor({...straight,x:.24,y:1.14},actor,10,hit)
+  assert.equal(hit.distance,Infinity)
+})
+
+test('inspection is cosmetic and cancels immediately when firing or switching',()=>{
+  const m=new Match('practice',settings,events,()=>.5)
+  m.step({...blankCommand(),inspect:true})
+  assert.ok(m.player.inspectUntil>m.time)
+  assert.equal(m.player.arm.ammo.ridge.rounds,30)
+  m.step({...blankCommand(),pressFire:true})
+  assert.equal(m.player.inspectUntil,0)
+  assert.equal(m.player.arm.ammo.ridge.rounds,29)
+  m.step({...blankCommand(),inspect:true})
+  assert.ok(m.player.inspectUntil>m.time)
+  m.step({...blankCommand(),weapon:'hush'})
+  assert.equal(m.player.inspectUntil,0)
+})
+
+test('a sidearm tap shortly before recovery is held until the next legal shot',()=>{
+  const m=new Match('practice',{...settings,primary:'hush'},events,()=>.5)
+  m.step({...blankCommand(),pressFire:true})
+  for (let i=0;i<19;i++) m.step(blankCommand())
+  m.step({...blankCommand(),pressFire:true})
+  assert.equal(m.player.arm.ammo.hush.rounds,11)
+  for (let i=0;i<40;i++) m.step(blankCommand())
   assert.equal(m.player.arm.ammo.hush.rounds,10)
 })

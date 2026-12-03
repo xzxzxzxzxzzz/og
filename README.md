@@ -2,6 +2,12 @@
 
 Harborline is an offline 3D tactical FPS for iPad and desktop browsers. Its original North Quay map links a bonded warehouse, customs dispatch, and an open loading yard. The project uses TypeScript, Three.js, Vite, original procedural materials, low-poly models, and synthesized Web Audio sounds.
 
+## Version 0.2
+
+North Quay has new loading aprons, wall and container details, baked directional shadows, and a route plan in the menu. Weapon inspection, staged reloads, articulated hands, and revised equipment complete the first-person presentation. Bots track last contact, fire in bursts, and seek safer respawns. Crouch and movement affect accuracy, and the crosshair can indicate movement spread.
+
+The November 2020 update described clearer settings and a map with open lanes and short interior routes. The September 2020 map comparison images show readable shadows and materials in industrial and urban environments. These informed the settings layout and lighting on Harborline's original map. The Android archive confirms the 1.21-era builds. The supplied ranked video was accessible as a listing, so animation timings and weapon tuning were developed and tested within Harborline. [1.21.0 notes](https://criticalopsgame.com/news/patch-1-21-0-notes/) · [1.20.0 map comparisons](https://criticalopsgame.com/news/patch-1-20-0-notes/) · [Android archive](https://androidapks.com/critical-ops/com-criticalforceentertainment-criticalops/old/)
+
 ## Play
 
 Open [the GitHub Pages project](https://xzxzxzxzxzzz.github.io/og/) after deployment finishes. Use a current Safari on iPad and turn the device to landscape. The first visit needs an internet connection. Once the service worker finishes caching the game, it can start offline from the same URL.
@@ -9,7 +15,7 @@ Open [the GitHub Pages project](https://xzxzxzxzxzzz.github.io/og/) after deploy
 - **Play** starts a timed Harbor versus Customs team deathmatch. Kills award points and defeated operatives respawn. Bot count and match length take effect when a match starts.
 - **Practice** gives you the same map with stationary targets that respawn. Switch your primary and sidearm in **Loadout**. Every loadout carries a knife.
 - **Touch**. Move with the left joystick, swipe the right half to aim, and hold fire with another finger. Hold crouch for a smaller profile and a steadier shot. The scope button appears with the Overlook sniper rifle.
-- **Keyboard and mouse**. Use WASD or arrows to move, mouse to aim and fire, Space to jump, C or Ctrl to crouch, R to reload, 1–3 or Q to switch, right-click or left Shift to scope, Tab for scores and Esc to pause. Mouse aim uses pointer lock where supported and click-drag elsewhere.
+- **Keyboard and mouse**. Use WASD or arrows to move, mouse to aim and fire, Space to jump, C or Ctrl to crouch, R to reload, 1–3 or Q to switch, right-click or left Shift to scope, I to inspect the equipped weapon, Tab for scores and Esc to pause. Touch players can inspect by tapping the ammo readout. Mouse aim uses pointer lock where supported and click-drag elsewhere.
 - **HUD editing**. Open **Settings → Controls → Edit HUD layout**, drag a control, and use the selected-size slider if needed. Changes save automatically in the current browser profile.
 
 ### iPad installation and refresh rate
@@ -44,7 +50,7 @@ Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use a system Chromium. Use `npx playwrig
 
 ## Merge and deploy
 
-1. Push `codex/harborline` and open a pull request with base `main` and compare branch `codex/harborline`.
+1. Push the release branch and open a pull request into `main`.
 2. As repository owner, go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
 3. Merge the pull request after the build check passes. A push to `main` runs **GitHub Pages**, which installs dependencies, runs the simulation tests, builds the site, uploads `dist`, and deploys through the `github-pages` environment.
 4. If Pages was enabled after merging, open **Actions → GitHub Pages → Run workflow**, select `main`, and run it. Open the deployment URL shown by the successful deployment.
@@ -53,10 +59,10 @@ The Vite build uses relative URLs and the installable web app scopes its service
 
 ## Architecture and next iteration
 
-- `simulation.ts`, `physics.ts`, `weapons.ts` and `navigation.ts` run fixed-step movement, hit registration, weapon timing and AI independently of the renderer and input system. A spatial grid accelerates world collisions and line-of-sight queries. A walkable navigation graph is precomputed, and bots stagger their decisions.
-- `art.ts`, `render.ts` and `map.ts` handle original geometry, textures and scene management. Spatial batching enables frustum culling, and effects share pooled instanced meshes. Resolution scaling compares render performance with a refresh sample from the idle menu. Contact shadows are baked-style approximations.
+- `simulation.ts`, `physics.ts`, `hit-volume.ts`, `weapons.ts` and `navigation.ts` run fixed-step movement, hit registration, weapon timing and AI independently of the renderer and input system. A spatial grid accelerates world collisions and line-of-sight queries. A walkable navigation graph is precomputed, and bots stagger their decisions.
+- `art.ts`, `environment.ts`, `models.ts`, `viewmodel.ts` and `render.ts` handle original geometry, textures, animation and lighting. The map uses spatial batches, actors share geometry per team, and effects share pooled instance buffers. Dynamic resolution uses a pixel budget and adapts against the refresh rate sampled from the idle menu.
 - `input.ts`, `ui.ts`, `settings.ts` and `audio.ts` handle platform input, HUD, local configuration and sound. `network.ts` defines sequenced commands and snapshot transport contracts for a future authority. Replication, prediction/reconciliation, matchmaking and accounts are future work.
 
-First follow-up should validate 60 and 120 FPS, frame pacing, thermal behavior, motion aiming and Home Screen installation on physical iPads. Competitive playtesting should then tune aim sensitivity, recoil, spawn selection and route balance. Current bots use ground-level navigation, share simple combat behavior and use box hit volumes. The mezzanine is available to players. First-person reloads animate the weapon and magazine, and meshes use low-poly procedural construction. More articulated hand animations, stance-aware audio and cover-aware AI are candidates for the next build.
+First follow-up should validate 60 and 120 FPS, frame pacing, thermal behavior, motion aiming and Home Screen installation on physical iPads. Competitive playtesting should then tune aim sensitivity, recoil, spawn selection and route balance. Bot navigation currently uses the ground-level graph. The mezzanine is available to players. Testing on physical iPads is needed for sustained 60–120 FPS and thermal measurements.
 
 Harborline is an independent game with original assets and an original map. It has no affiliation with Critical Ops.
