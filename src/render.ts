@@ -4,13 +4,16 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
-import { boxes } from './map.ts'
-import { canvas, compact, createMap, operative, weaponModel } from './art.ts'
-import { weapons, weaponIds, type WeaponId } from './weapons.ts'
-import type { Fighter, Match } from './simulation.ts'
+import { createMap } from './art.ts'
+import { canvas, addSky, projectQuayShadows, sunPosition } from './environment.ts'
+import { operative, weaponModel } from './models.ts'
+import { poseWeapon } from './viewmodel.ts'
+import { weaponIds, type WeaponId } from './weapons.ts'
+import type { Fighter, Match, Team } from './simulation.ts'
 import type { Settings } from './settings.ts'
+import { sites, type Site } from './defuse.ts'
 
-const sky = 0xb0bfc2
+const sky = 0xbccdd2
 const vec = new T.Vector3()
 function shadowTexture() {
   const c=canvas(64), g=c.getContext('2d')!
@@ -18,6 +21,35 @@ function shadowTexture() {
   gradient.addColorStop(0,'#000b'); gradient.addColorStop(.58,'#0005'); gradient.addColorStop(1,'#0000')
   g.fillStyle=gradient; g.fillRect(0,0,64,64)
   return new T.CanvasTexture(c)
+}
+function muzzleTexture() {
+  const c=canvas(64), g=c.getContext('2d')!
+  const glow=g.createRadialGradient(32,32,1,32,32,31)
+  glow.addColorStop(0,'#fff9e3'); glow.addColorStop(.28,'#ffe3a4e0')
+  glow.addColorStop(.63,'#ed852959'); glow.addColorStop(1,'#ed852900')
+  g.fillStyle=glow; g.fillRect(0,0,64,64)
+  g.fillStyle='#ffe9b9eb'
+  g.beginPath()
+  for (let i=0;i<16;i++) {
+    const a=i*Math.PI/8, radius=i%2 ? 4 : 16+i%3*4
+    g.lineTo(32+Math.cos(a)*radius,32+Math.sin(a)*radius)
+  }
+  g.closePath(); g.fill()
+  const map=new T.CanvasTexture(c); map.colorSpace=T.SRGBColorSpace
+  return map
+}
+function siteMarker(site: Site) {
+  const c=canvas(128), g=c.getContext('2d')!
+  g.strokeStyle='#d8be78'; g.lineWidth=2
+  g.setLineDash([10,5]); g.strokeRect(6,6,116,116); g.setLineDash([])
+  g.fillStyle='#e0bc72'; g.font='bold 31px sans-serif'; g.textAlign='center'
+  g.fillText(site.id,64,74)
+  const map=new T.CanvasTexture(c); map.colorSpace=T.SRGBColorSpace
+  const mesh=new T.Mesh(new T.PlaneGeometry(site.radius*1.4,site.radius*1.4),
+    new T.MeshBasicMaterial({map,transparent:true,opacity:.8,depthWrite:false}))
+  mesh.rotation.x=-Math.PI/2; mesh.position.set(site.x,.05,site.z)
+  mesh.visible=false; mesh.renderOrder=2
+  return mesh
 }
 const effectCount=32
 export class View {
@@ -27,9 +59,16 @@ export class View {
   private models = new Map<WeaponId,ReturnType<typeof weaponModel>>()
   private actors: ReturnType<typeof operative>[] = []
   private shadows: T.Mesh[] = []
+  private readonly markers=sites.map(siteMarker)
+  private readonly charge=new T.Mesh(new T.BoxGeometry(.19,.106,.14),
+    new T.MeshLambertMaterial({color:0x958262,emissive:0x4d3d22,emissiveIntensity:.38}))
+  private renderedTeam: Team=0
   private shadowMaterial = new T.MeshBasicMaterial({ transparent:true, depthWrite:false, opacity:.62 })
-  private staticShadows: T.InstancedMesh
-  private flash = new T.Mesh(new T.IcosahedronGeometry(.105,0),new T.MeshBasicMaterial({color:0xffd092,transparent:true,opacity:.82,depthWrite:false}))
+  private staticShadows: ReturnType<typeof projectQuayShadows>
+  private horizon: ReturnType<typeof addSky>
+  private flash = new T.Sprite(new T.SpriteMaterial({map:muzzleTexture(),transparent:true,blending:T.AdditiveBlending,depthWrite:false}))
+  private selectedModel: WeaponId|null=null
+  private renderAspect=16/9
   private sparks = new T.InstancedMesh(new T.IcosahedronGeometry(.048,0),new T.MeshBasicMaterial({color:0xd7ad72}),effectCount)
   private trails = new T.InstancedMesh(new T.BoxGeometry(.008,.008,1),new T.MeshBasicMaterial({color:0xf7c788}),effectCount)
   private effects = Array.from({length: effectCount},()=>({ expires:0, x:0,y:0,z:0,tx:0,ty:0,tz:0,impact:false,tracer:false }))
@@ -48,6 +87,7 @@ export class View {
   private frames=0
   private frameSpan=0
   private renderCost=0
+  private frameMs=0
   private dirty=true
   fps=0
   constructor(host: HTMLElement,private settings: Settings) {
@@ -57,38 +97,32 @@ export class View {
     this.renderer.domElement.className='world'
     this.renderer.domElement.setAttribute('aria-label','Harborline 3D view')
     host.prepend(this.renderer.domElement)
-    this.scene.background=new T.Color(sky); this.scene.fog=new T.FogExp2(sky,.013)
-    this.scene.add(new T.HemisphereLight(0xdce7eb,0x746f5d,2.0))
-    const sun=new T.DirectionalLight(0xffe2bb,2.15); sun.position.set(-28,42,22); this.scene.add(sun)
+    this.scene.background=new T.Color(sky); this.scene.fog=new T.Fog(sky,25,97)
+    this.horizon=addSky(this.scene)
+    this.scene.add(...this.markers,this.charge)
+    this.charge.visible=false
+    this.scene.add(new T.HemisphereLight(0xf0f5ff,0x868473,2.1))
+    const sun=new T.DirectionalLight(0xffe1ae,2.56); sun.position.copy(sunPosition); this.scene.add(sun)
     this.camera.rotation.order='YXZ'; this.scene.add(this.camera)
     this.patchTextures=createMap(this.scene)
     this.shadowMaterial.map=shadowTexture()
-    const groundShadow=new T.MeshBasicMaterial({map:this.shadowMaterial.map,transparent:true,depthWrite:false,opacity:.5})
     const shadowGeo=new T.PlaneGeometry(1,1)
-    const footprints=boxes.filter(b=>b.solid && b.w>=1 && b.d>=1 && b.y-b.h/2<.03)
-    const batched=this.staticShadows=new T.InstancedMesh(shadowGeo,groundShadow,footprints.length)
-    for(let i=0;i<footprints.length;i++) {
-      const box=footprints[i]
-      this.dummy.position.set(box.x+.36,.023,box.z-.28)
-      this.dummy.rotation.set(-Math.PI/2,0,0)
-      this.dummy.scale.set(box.w+2.2,box.d+2.2,1); this.dummy.updateMatrix(); batched.setMatrixAt(i,this.dummy.matrix)
-    }
-    this.scene.add(batched)
+    this.staticShadows=projectQuayShadows()
+    this.scene.add(this.staticShadows)
     for (const id of weaponIds) {
-      const model=weaponModel(id); compact(model.group)
+      const model=weaponModel(id)
+      model.group.visible=false
       this.models.set(id,model); this.camera.add(model.group)
     }
-    for(let i=0;i<13;i++) {
-      const model=operative(i===0||i%2===0?0:1,i>0)
-      compact(model.group)
-      this.actors.push(model); this.scene.add(model.group)
+    for(let i=0;i<12;i++) {
+      const actor=operative(i%2===0?1:0)
+      this.actors.push(actor); this.scene.add(actor.group)
       const shadow=new T.Mesh(shadowGeo,this.shadowMaterial)
       shadow.rotation.x=-Math.PI/2; this.shadows.push(shadow); this.scene.add(shadow)
     }
-    // Additional palette for active bots, kept separate from target models.
-    for(let i=1;i<13;i++) {
-      const model=operative(i%2===0?0:1)
-      compact(model.group); this.actors.push(model); this.scene.add(model.group)
+    for(let i=0;i<5;i++) {
+      const target=operative(1,true)
+      this.actors.push(target); this.scene.add(target.group)
     }
     this.flash.visible=false; this.camera.add(this.flash)
     this.sparks.count=0; this.trails.count=0
@@ -98,6 +132,22 @@ export class View {
     new ResizeObserver(()=>{ this.sizeDirty=true; this.dirty=true }).observe(host)
   }
   invalidate() { this.dirty=true }
+  statistics(match: Match) {
+    const frame=this.frameMs ? this.frameMs.toFixed(1)+' ms' : '— ms'
+    const bots=match.fighters.reduce((count,f)=>count+Number(!!f.bot&&!f.bot.target&&f.hp>0),0)
+    const { calls,triangles }=this.renderer.info.render
+    const { width,height }=this.renderer.domElement
+    return frame+' · '+width+'×'+height+' · '+calls+' draws · '+triangles.toLocaleString()+' tris · '+bots+' bots'
+  }
+  private useTeam(team: Team) {
+    if (this.renderedTeam===team) return
+    this.renderedTeam=team
+    for (let i=0;i<12;i++) {
+      this.scene.remove(this.actors[i].group)
+      this.actors[i]=operative(i%2===0 ? 1-team : team)
+      this.scene.add(this.actors[i].group)
+    }
+  }
   reset() { for (const e of this.effects) e.expires=0; this.dirty=true }
   shot(actor: Fighter,x: number,y: number,z: number,tx: number,ty: number,tz: number,time: number,impact: boolean) {
     if (!this.settings.effects || actor.arm.id==='blade') return
@@ -112,6 +162,7 @@ export class View {
     this.frames++; this.frameSpan+=gap
     if (this.frameSpan<.7) return
     this.fps=Math.round(this.frames/this.frameSpan)
+    this.frameMs=this.frameSpan*1000/this.frames
     if (this.settings.dynamic) {
       const target=Math.min(this.settings.fps || 240,raf)
       if (this.fps<target*.84 || this.renderCost>900/target) this.scale=Math.max(.52,this.scale-.085)
@@ -119,7 +170,7 @@ export class View {
     } else this.scale=1
     this.frames=0; this.frameSpan=0
   }
-  render(match: Match | null,gap: number,raf: number) {
+  render(match: Match | null,gap: number,raf: number,lookX=0,lookY=0) {
     if (!match && !this.dirty) return
     this.dirty=false
     this.performance(gap,raf,!!match)
@@ -129,12 +180,15 @@ export class View {
     if (this.sizeDirty) { this.width=r.domElement.parentElement!.clientWidth; this.height=r.domElement.parentElement!.clientHeight }
     const width=this.width,height=this.height
     if (!width || !height) return
-    const ratio=Math.min(2,devicePixelRatio)*this.settings.scale*this.scale
+    const requested=Math.min(2,devicePixelRatio)*this.settings.scale
+    const pixelBudget=(this.settings.fps===0 || this.settings.fps>60) ? 1_760_000 : 2_880_000
+    const limited=this.settings.dynamic ? Math.min(requested,Math.sqrt(pixelBudget/(width*height))) : requested
+    const ratio=limited*this.scale
     const changed=this.sizeDirty || Math.abs(this.ratio-ratio)>.015
     if (changed) {
       this.sizeDirty=false; this.ratio=ratio
       r.setPixelRatio(ratio); r.setSize(width,height,false)
-      this.camera.aspect=width/height; this.camera.updateProjectionMatrix()
+      this.renderAspect=this.camera.aspect=width/height; this.camera.updateProjectionMatrix()
     }
     const createAA=this.settings.antialias && !this.composer
     if (createAA) {
@@ -151,39 +205,35 @@ export class View {
     }
     this.patchTextures(this.settings.textures)
     this.staticShadows.visible=this.settings.shadows>0
+    this.staticShadows.material.opacity=this.settings.shadows===2 ? .95 : .76
     this.shadowMaterial.opacity=this.settings.shadows===2?.82:.53
     this.flash.visible=false
-    for (const model of this.models.values()) model.group.visible=false
-    const f=match?.player
+    if (this.selectedModel) this.models.get(this.selectedModel)!.group.visible=false
+    this.selectedModel=null
+    const f=match?.viewActor
+    if (match) this.useTeam(match.player.team)
+    for (const marker of this.markers) marker.visible=!!match?.defuse
+    const charge=match?.defuse?.charge
+    this.charge.visible=!!charge
+    if (charge) this.charge.position.set(charge.x,charge.y+.06,charge.z)
+    if (f!==match?.player) { lookX=0; lookY=0 }
     if (match && f) {
       const time=match.time
-      const motion=Math.min(1,Math.hypot(f.vx,f.vz)/4.6)
-      const stride=motion*(f.grounded?1:0)
-      const bob=Math.sin(time*12+f.x*.08)
       if (f.hp>0) {
-        this.camera.position.set(f.x,f.y+f.visualEye+Math.abs(bob)*stride*.015,f.z)
-        this.camera.rotation.set(f.pitch+f.recoilY,f.yaw+f.recoilX,-.006*Math.sin(time*6)*stride)
+        this.camera.position.set(f.x,f.y+f.visualEye,f.z)
+        this.camera.rotation.set(Math.max(-1.48,Math.min(1.48,f.pitch+lookY))+f.recoilY,
+          f.yaw+f.recoilX+lookX,0)
         const model=this.models.get(f.arm.id)!
-        const since=time-f.arm.last
-        const swing=f.arm.id==='blade' ? Math.max(0,1-since/.33) : 0
-        const equip=Math.max(0,f.arm.switchAt-time)/.28
-        const progress=f.arm.reloadAt ? 1-(f.arm.reloadAt-time)/weapons[f.arm.id].reload : 0
-        const reload=Math.sin(progress*Math.PI)
-        const kick=Math.exp(-since*17)*.069
-        const drop=Math.max(0,1-Math.abs(progress-.46)*3.8)
-        model.magazine.position.set(-drop*.035,-drop*.23,drop*.075)
-        model.magazine.rotation.x=-drop*.37
-        model.magazine.visible=drop<.89
-        model.group.position.set(.203+bob*.023*stride, -.237, -.37)
-        model.group.position.y=-.237-Math.abs(bob)*.017*stride-reload*.155-equip*.15
-        model.group.position.z+=kick+reload*.08-swing*.15
-        model.group.rotation.set(-.005-kick*1.27-reload*.49-equip*.54,-.042+swing*.88,.018+bob*.026*stride+reload*.32)
-        model.group.visible=!f.scope
-        this.flash.visible=this.settings.effects>0 && since<.04 && f.arm.id!=='blade' && !f.scope
+        this.selectedModel=f.arm.id
+        const since=poseWeapon(model,f,time,this.settings.fov,this.renderAspect)
+        this.flash.visible=this.settings.effects>0 && since<.045 && f.arm.id!=='blade' && !f.scope
         if (this.flash.visible) {
           model.muzzle.getWorldPosition(vec)
           this.flash.position.copy(this.camera.worldToLocal(vec))
-          this.flash.scale.set(1,.8,1.55)
+          const size=.18*(1-since*10)
+          this.flash.scale.set(size,size,1)
+          this.flash.material.rotation=f.arm.chain*2.43
+          this.flash.material.opacity=.94-since*8
         }
       } else {
         this.camera.position.set(f.x,f.y+.36,f.z)
@@ -191,33 +241,51 @@ export class View {
       }
       this.setFov(f.scope && f.hp>0 ? 29 : this.settings.fov)
     } else {
-      this.camera.position.set(8.5,3.15,26.8)
-      this.camera.lookAt(0.8,1.92,-10)
-      this.setFov(61)
+      this.camera.position.set(8.9,5.18,28.75)
+      this.camera.lookAt(-2.5,2.15,-3.7)
+      this.setFov(55)
     }
+    this.horizon.position.copy(this.camera.position)
+    const practice=match?.mode==='practice'
     for(let i=0;i<this.actors.length;i++) {
-      const id=i>12 ? i-12 : i, actor=match?.fighters[id]
+      const actor=i<12 ? !practice && match?.fighters[i+1] : practice && match?.fighters[i-11]
       const model=this.actors[i]
-      const visible=!!actor && id>0 && actor.hp>0 && ((i>12) === (match?.mode==='match'))
-      model.group.visible=visible
-      if (!visible || !actor) continue
+      const fallen=actor && actor.hp<=0 ? (match?.time??0)-actor.deadAt : -1
+      model.group.visible=!!actor && actor!==f && (actor.hp>0 || (!practice && fallen>=0 && fallen<.57))
+      if (!actor || !model.group.visible) continue
+      const level=(1.62-actor.visualEye)/.58
+      const walk=Math.min(1,Math.hypot(actor.vx,actor.vz)/4.4)
+      const gait=actor.gait*2.85
+      const bob=Math.abs(Math.sin(gait))*walk
       model.group.position.set(actor.x,actor.y,actor.z)
-      model.group.rotation.y=actor.yaw
-      model.group.scale.y=actor.crouched?.66:1
-      const walk=Math.sin((match?.time ?? 0)*13+id)*Math.min(.67,Math.hypot(actor.vx,actor.vz)*.14)
-      model.legs[0].rotation.x=walk; model.legs[1].rotation.x=-walk
+      model.group.rotation.set(fallen>=0 ? Math.min(1.49,fallen*5.3) : 0,actor.yaw,0,'YXZ')
+      model.upper.position.y=.82-level*.602+bob*.025
+      model.upper.rotation.x=-.055-walk*.085-level*.12
+      model.upper.rotation.z=actor.strafe*.012
+      model.head.rotation.x=-actor.pitch*.62
+      model.gun.position.z=-.28+Math.exp(-((match?.time ?? 0)-actor.arm.last)*21)*.051
+      model.gun.rotation.x=actor.arm.reloadAt ? -.5 : actor.arm.switchAt>(match?.time??0) ? -.35 : actor.pitch*.63
+      model.gun.rotation.z=actor.arm.reloadAt ? .24 : 0
+      for (let leg=0;leg<2;leg++) {
+        const step=Math.sin(gait+leg*Math.PI)*walk
+        model.thighs[leg].position.y=.819-level*.246
+        model.thighs[leg].rotation.x=step*.56-level*.87+(actor.grounded?0:leg===0 ? -.33 : -.19)
+        model.shins[leg].rotation.x=.12+Math.max(0,-step)*.68+level*1.12
+      }
     }
     for(let i=0;i<this.shadows.length;i++) {
-      const actor=match?.fighters[i], shadow=this.shadows[i]
-      shadow.visible=!!actor && actor.hp>0 && i>0 && this.settings.shadows>0
+      const actor=match?.fighters[i+1], shadow=this.shadows[i]
+      shadow.visible=!!actor && actor.hp>0 && actor!==f && this.settings.shadows>0
       if (actor && shadow.visible) {
-        shadow.position.set(actor.x,actor.y+.034,actor.z)
-        shadow.scale.setScalar(this.settings.shadows===2?1.65:1.12)
+        shadow.position.set(actor.x,actor.y+.047,actor.z)
+        shadow.scale.setScalar(this.settings.shadows===2?1.28:1.03)
       }
     }
     this.renderEffects(match?.time ?? Infinity)
     const start=performance.now()
-    if (this.settings.antialias && this.composer) this.composer.render()
+    if (this.settings.antialias && this.composer) {
+      r.info.autoReset=false; r.info.reset(); this.composer.render(); r.info.autoReset=true
+    }
     else r.render(this.scene,this.camera)
     this.renderCost=this.renderCost*.93+(performance.now()-start)*.07
   }

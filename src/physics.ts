@@ -1,4 +1,5 @@
 import { boxes, type Box } from './map.ts'
+import { movement } from './tuning.ts'
 
 const size = 5
 const board = new Map<number, Box[]>()
@@ -18,16 +19,15 @@ export interface Body {
   x: number; y: number; z: number
   vx: number; vy: number; vz: number; grounded: boolean; crouched: boolean
 }
-export const height = (body: Body) => body.crouched ? 1.16 : 1.79
-export const eye = (body: Body) => body.crouched ? 1.04 : 1.62
-const radius = .31
-const stepHeight = .23
+export const height = (body: Body) => body.crouched ? movement.crouchHeight : movement.standingHeight
+export const eye = (body: Body) => body.crouched ? movement.crouchEye : movement.standingEye
+const { radius,stepHeight }=movement
 function overlaps(b: Box,x: number,z: number,r: number) {
   const dx = Math.max(0,Math.abs(x-b.x)-b.w/2)
   const dz = Math.max(0,Math.abs(z-b.z)-b.d/2)
   return dx*dx+dz*dz < r*r
 }
-function surface(x: number,y: number,z: number,h: number,step: number,r = radius) {
+function surface(x: number,y: number,z: number,h: number,step: number,r: number=radius) {
   let ground = 0
   for (let cz = Math.floor((z-r)/size); cz <= Math.floor((z+r)/size); cz++) {
     for (let cx = Math.floor((x-r)/size); cx <= Math.floor((x+r)/size); cx++) {
@@ -44,11 +44,15 @@ function surface(x: number,y: number,z: number,h: number,step: number,r = radius
   return ground
 }
 export function walkable(x: number,z: number) {
-  return Math.abs(x)<29.45 && Math.abs(z)<32.45 && surface(x,0,z,1.79,0,.37) === 0
+  return Math.abs(x)<29.45 && Math.abs(z)<32.45 && surface(x,0,z,movement.standingHeight,0,.37) === 0
 }
 export function move(body: Body, x: number, z: number, speed: number, jump: boolean, crouch: boolean, dt: number) {
-  if (crouch || surface(body.x,body.y,body.z,1.79,0) !== Infinity) body.crouched = crouch
-  const blend = 1-Math.exp(-dt*(body.grounded ? (x || z ? 22 : 30) : 3.5))
+  if (crouch || surface(body.x,body.y,body.z,movement.standingHeight,0) !== Infinity) body.crouched = crouch
+  const reversing=x*body.vx+z*body.vz<0
+  const traction=body.grounded
+    ? (!x&&!z ? movement.braking : reversing ? movement.reverseTraction : movement.acceleration)
+    : movement.airAcceleration
+  const blend = 1-Math.exp(-dt*traction)
   body.vx += (x*speed-body.vx)*blend
   body.vz += (z*speed-body.vz)*blend
   const h = height(body)
@@ -61,8 +65,8 @@ export function move(body: Body, x: number, z: number, speed: number, jump: bool
   const floorZ = surface(body.x,body.y,nextZ,h,step)
   if (floorZ === Infinity || surface(body.x,Math.max(body.y,floorZ),nextZ,h,0) === Infinity) body.vz = 0
   else { body.z = nextZ; body.y = Math.max(body.y,floorZ) }
-  if (jump && body.grounded && !body.crouched) body.vy = 5.9
-  body.vy -= 17.5*dt
+  if (jump && body.grounded && !body.crouched) body.vy=movement.jumpVelocity
+  body.vy-=movement.gravity*dt
   const nextY = Math.max(0,body.y+body.vy*dt)
   const floor = surface(body.x,nextY,body.z,h,body.vy <= 0 ? body.y-nextY+.002 : 0)
   body.grounded = (floor !== Infinity && nextY <= floor) || (floor === Infinity && body.vy <= 0)
