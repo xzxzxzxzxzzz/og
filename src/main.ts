@@ -6,6 +6,7 @@ import { load, resetHud, save } from './settings.ts'
 import { Match, STEP, type Fighter, type Mode } from './simulation.ts'
 import { byId, host, panel, UI } from './ui.ts'
 import { weaponIds, type WeaponId } from './weapons.ts'
+import { trace } from './physics.ts'
 
 const settings=load()
 const audio=new Sound(settings)
@@ -46,7 +47,10 @@ function panned(f: Fighter,channel: 'gun'|'steps',key: string) {
   const dx=f.x-local.x,dz=f.z-local.z, distance=Math.hypot(dx,dz)
   if (distance>52) return
   const pan=Math.max(-1,Math.min(1,(dx*Math.cos(local.yaw)-dz*Math.sin(local.yaw))/Math.max(1,distance)))
-  audio.play(key,channel,1/(1+distance*(channel==='steps'?.34:.12)),pan)
+  const dy=f.y-local.y, travel=Math.hypot(dx,dy,dz)
+  const blocked=travel>.3 && trace(local.x,local.y+local.visualEye,local.z,dx/travel,dy/travel,dz/travel,travel)<travel-.09
+  const volume=(blocked?.54:1)/(1+distance*(channel==='steps'?.37:.124))
+  audio.play(key,channel,volume,pan,blocked)
 }
 function start(mode: Mode) {
   if (!view) return
@@ -57,9 +61,13 @@ function start(mode: Mode) {
       panned(f,'gun',f.arm.id)
       if (!f.id && impact && f.arm.id!=='blade') audio.play('impact','gun',.17)
     },
-    step(f) { panned(f,'steps','step') },
+    step(f,landed) {
+      const indoor=Math.abs(f.x)>11 && Math.abs(f.x)<25 && Math.abs(f.z)<20
+      const key=landed ? 'land' : f.y>1.7&&indoor ? 'metal-step' : indoor ? 'concrete-step' : 'step'
+      panned(f,'steps',key)
+    },
     reload(f) { panned(f,'gun','reload') },
-    hit(f,v,head,killed) { ui.damage(f,v,head,killed,match!.time); if (!f.id && head) audio.play('head','ui') },
+    hit(f,v,head,killed) { ui.damage(f,v,head,killed,match!.time); if (!f.id && (head || killed)) audio.play(head ? 'head' : 'confirm','ui') },
     end() { suspend(); page='result'; ui.scoreboard(match!,true); audio.play('end','ui') },
   })
   ui.setMatch(match); ui.update(match,0); resume(); audio.play('start','ui')
@@ -96,6 +104,7 @@ host.addEventListener('click',e=>{
   switch(id) {
     case 'match': case 'practice': start(id); break
     case 'pause': pause(); break
+    case 'inspect': control.inspect(); break
     case 'score': score(); break
     case 'resume': resume(); break
     case 'exit': exit(); break
@@ -141,7 +150,9 @@ function frame(now: number) {
     if (!period || now+Math.min(2.2,rafGap*410)>=deadline) {
       if (!deadline || deadline<now-period) deadline=now
       deadline+=period
-      view?.render(match,lastRender ? (now-lastRender)/1000 : 0,observedRefresh)
+      const sensitivity=match.player.scope ? settings.scopeSensitivity : 1
+      view?.render(match,lastRender ? (now-lastRender)/1000 : 0,observedRefresh,
+        control.queuedYaw*sensitivity,control.queuedPitch*sensitivity)
       lastRender=now
     }
     if (now-lastHud>32) { ui.update(match,view?.fps ?? 0); lastHud=now }

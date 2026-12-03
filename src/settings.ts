@@ -9,8 +9,8 @@ const positions: Record<HudId,HudPosition> = {
   crouch:{x:83,y:79,scale:1},reload:{x:74,y:82,scale:1},switch:{x:66,y:88,scale:1},scope:{x:87,y:33,scale:1},
 }
 const defaults = {
-  horizontal:1, vertical:.8, gyro:false, gyroSensitivity:1,
-  buttonSize:1, joystickSize:1, opacity:.66, crossSize:7, crossColor:'#f3f1db', crossOpacity:.9,
+  horizontal:1, vertical:.8, scopeSensitivity:.48, gyro:false, gyroSensitivity:1,
+  buttonSize:1, joystickSize:1, opacity:.66, crossSize:7, crossDynamic:true, crossColor:'#f3f1db', crossOpacity:.9,
   preset:'Medium', fps:120, scale:.85, dynamic:true, shadows:1, textures:1, antialias:false, effects:1, fpsCounter:true,
   master:.65, gun:.72, steps:.53, ui:.6, difficulty:1, bots:7, duration:5, fov:72,
   primary:'ridge' as WeaponId, secondary:'hush' as WeaponId, positions,
@@ -18,7 +18,7 @@ const defaults = {
 export type Settings = typeof defaults
 const key = 'harborline.settings.v1'
 const ranges: Partial<Record<keyof Settings,readonly [number,number]>> = {
-  horizontal:[.2,3],vertical:[.2,3],gyroSensitivity:[.2,3],buttonSize:[.55,1.5],joystickSize:[.55,1.5],
+  horizontal:[.2,3],vertical:[.2,3],scopeSensitivity:[.2,1.25],gyroSensitivity:[.2,3],buttonSize:[.55,1.5],joystickSize:[.55,1.5],
   opacity:[.2,1],crossSize:[3,18],crossOpacity:[.15,1],scale:[.5,1.25],master:[0,1],
   gun:[0,1],steps:[0,1],ui:[0,1],fov:[55,90],
 }

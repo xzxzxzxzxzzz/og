@@ -17,25 +17,26 @@
     <section id="home" class="overlay home">
       <header class="home-top">
         <span class="wordmark"><i class="mark" aria-hidden="true"></i> HARBORLINE</span>
-        <button class="utility" data-action="settings">Settings <span aria-hidden="true">⚙</span></button>
+        <button class="utility settings-button" data-action="settings"><i aria-hidden="true"></i> Settings</button>
       </header>
       <div class="home-body">
         <div class="home-main">
-          <p class="eyebrow"><i></i> NORTH QUAY &nbsp; / &nbsp; TACTICAL FPS</p>
-          <h1>HARBORLINE<span>.</span></h1>
+          <p class="eyebrow"><i></i> OFFLINE TACTICAL FPS</p>
+          <h1>Harborline<span>.</span></h1>
           <div class="menu-buttons">
-            <button class="primary menu-action" data-action="match"><span><strong>Play</strong><small>Team deathmatch</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
-            <button class="menu-action" data-action="practice"><span><strong>Practice</strong><small>Weapons and movement</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
-            <button class="menu-action" data-action="loadout"><span><strong>Loadout</strong><small id="home-weapon"></small></span><b class="menu-arrow" aria-hidden="true"></b></button>
+            <button class="primary menu-action" data-action="match"><i class="mode-icon team-icon" aria-hidden="true"></i><span><strong>Play</strong><small>Team deathmatch</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
+            <button class="menu-action" data-action="practice"><i class="mode-icon practice-icon" aria-hidden="true"></i><span><strong>Practice</strong><small>Weapons and movement</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
+            <button class="menu-action" data-action="loadout"><i class="mode-icon kit-icon" aria-hidden="true"></i><span><strong>Loadout</strong><small id="home-weapon"></small></span><b class="menu-arrow" aria-hidden="true"></b></button>
           </div>
         </div>
         <aside class="location">
-          <div class="location-index"><span>FIELD MAP</span><span>01</span></div>
+          <div class="location-index">FIELD MAP</div>
           <span class="location-title">North Quay</span>
-          <span class="location-caption">BONDED WAREHOUSE · CUSTOMS DISPATCH</span>
+          <canvas id="map-preview" width="218" height="152" role="img" aria-label="North Quay layout with warehouse, dispatch, and team spawns"></canvas>
+          <div class="location-caption"><span>01 Warehouse</span><span>02 Dispatch</span></div>
         </aside>
       </div>
-      <footer class="home-foot"><span><i></i> OFFLINE PLAY</span><span id="control-hint">WASD · MOUSE · TAB SCOREBOARD</span></footer>
+      <footer class="home-foot"><span>VERSION 0.2</span><span id="control-hint">WASD · MOUSE · TAB SCOREBOARD</span></footer>
     </section>
     <section id="hud" aria-label="Match HUD" hidden>
       <div class="score-banner">
@@ -51,11 +52,11 @@
       <ol id="feed" aria-label="Kill feed"></ol>
       <div id="scope-mask" hidden><i></i></div>
       <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div id="hit" aria-hidden="true">×</div>
+      <div id="hit" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div id="harm" aria-hidden="true"></div>
       <div id="status" role="status"></div>
-      <div class="health readout"><small>HEALTH</small><strong id="health">100</strong><div class="health-track"><i></i></div></div>
-      <div class="weapon-readout readout"><small id="weapon-name"></small><div><strong id="rounds"></strong><span id="reserve"></span></div><div class="reload-track"><i></i></div></div>
+      <div class="health readout"><small>HEALTH</small><div class="health-value"><i aria-hidden="true"></i><strong id="health">100</strong></div><div class="health-track"><i></i></div></div>
+      <button class="weapon-readout readout" data-action="inspect" aria-label="Inspect weapon" title="Inspect weapon (I)"><small id="weapon-name"></small><span><strong id="rounds"></strong><span id="reserve"></span></span><span class="reload-track"><i></i></span></button>
     </section>
     <div id="touch-controls" aria-label="Touch controls" hidden>
       <button data-control="move" class="control move-stick" aria-label="Movement joystick"><span class="stick-knob"></span></button>

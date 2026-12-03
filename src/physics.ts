@@ -48,7 +48,9 @@ export function walkable(x: number,z: number) {
 }
 export function move(body: Body, x: number, z: number, speed: number, jump: boolean, crouch: boolean, dt: number) {
   if (crouch || surface(body.x,body.y,body.z,1.79,0) !== Infinity) body.crouched = crouch
-  const blend = 1-Math.exp(-dt*(body.grounded ? (x || z ? 22 : 30) : 3.5))
+  const reversing=x*body.vx+z*body.vz<0
+  const traction=body.grounded ? (!x&&!z ? 38 : reversing ? 35 : 26) : 4.2
+  const blend = 1-Math.exp(-dt*traction)
   body.vx += (x*speed-body.vx)*blend
   body.vz += (z*speed-body.vz)*blend
   const h = height(body)
