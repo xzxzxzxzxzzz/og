@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#10191c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Harborline is an offline tactical FPS for touchscreens and desktop browsers." />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Harborline — North Quay</title>
+</head>
+<body>
+  <main id="game">
+    <section id="home" class="overlay home">
+      <header class="home-top">
+        <span class="wordmark"><i class="mark" aria-hidden="true"></i> HARBORLINE</span>
+        <button class="utility" data-action="settings">Settings <span aria-hidden="true">⚙</span></button>
+      </header>
+      <div class="home-body">
+        <div class="home-main">
+          <p class="eyebrow"><i></i> NORTH QUAY &nbsp; / &nbsp; TACTICAL FPS</p>
+          <h1>HARBORLINE<span>.</span></h1>
+          <div class="menu-buttons">
+            <button class="primary menu-action" data-action="match"><span><strong>Play</strong><small>Team deathmatch</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
+            <button class="menu-action" data-action="practice"><span><strong>Practice</strong><small>Weapons and movement</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
+            <button class="menu-action" data-action="loadout"><span><strong>Loadout</strong><small id="home-weapon"></small></span><b class="menu-arrow" aria-hidden="true"></b></button>
+          </div>
+        </div>
+        <aside class="location">
+          <div class="location-index"><span>FIELD MAP</span><span>01</span></div>
+          <span class="location-title">North Quay</span>
+          <span class="location-caption">BONDED WAREHOUSE · CUSTOMS DISPATCH</span>
+        </aside>
+      </div>
+      <footer class="home-foot"><span><i></i> OFFLINE PLAY</span><span id="control-hint">WASD · MOUSE · TAB SCOREBOARD</span></footer>
+    </section>
+    <section id="hud" aria-label="Match HUD" hidden>
+      <div class="score-banner">
+        <div class="team blue" title="Harbor score" id="harbor-score">0</div>
+        <div class="clock"><span id="match-mode">TDM</span><b id="timer">05:00</b></div>
+        <div class="team red" title="Customs score" id="customs-score">0</div>
+      </div>
+      <div class="top-controls">
+        <output id="fps" aria-label="Frames per second">— FPS</output>
+        <button data-action="score" aria-label="Scoreboard" class="utility"><i class="list-icon" aria-hidden="true"></i></button>
+        <button data-action="pause" aria-label="Pause" class="utility"><i class="pause-icon" aria-hidden="true"></i></button>
+      </div>
+      <ol id="feed" aria-label="Kill feed"></ol>
+      <div id="scope-mask" hidden><i></i></div>
+      <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div id="hit" aria-hidden="true">×</div>
+      <div id="harm" aria-hidden="true"></div>
+      <div id="status" role="status"></div>
+      <div class="health readout"><small>HEALTH</small><strong id="health">100</strong><div class="health-track"><i></i></div></div>
+      <div class="weapon-readout readout"><small id="weapon-name"></small><div><strong id="rounds"></strong><span id="reserve"></span></div><div class="reload-track"><i></i></div></div>
+    </section>
+    <div id="touch-controls" aria-label="Touch controls" hidden>
+      <button data-control="move" class="control move-stick" aria-label="Movement joystick"><span class="stick-knob"></span></button>
+      <button data-control="fire" class="control fire" aria-label="Fire"><span class="fire-icon"></span></button>
+      <button data-control="jump" class="control" aria-label="Jump">↑</button>
+      <button data-control="crouch" class="control" aria-label="Crouch">↓</button>
+      <button data-control="reload" class="control" aria-label="Reload">⟳</button>
+      <button data-control="switch" class="control" aria-label="Switch weapon">⇄</button>
+      <button data-control="scope" class="control" aria-label="Toggle scope">⊙</button>
+    </div>
+    <section id="panel" class="overlay panel" hidden></section>
+    <section id="hud-editor" class="overlay editor" hidden>
+      <header class="editor-bar">
+        <strong>HUD layout</strong>
+        <label>Selected size <input id="edit-size" type="range" min=".65" max="1.45" step=".05"></label>
+        <button class="utility" data-action="reset-hud">Reset</button>
+        <button class="utility primary" data-action="done-hud">Done</button>
+      </header>
+      <p>Drag any control to move it.</p>
+    </section>
+    <div id="rotate"><span>↻</span><strong>Rotate to landscape</strong><small>Harborline plays best with more room to aim.</small></div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
