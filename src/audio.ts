@@ -31,8 +31,8 @@ export class Sound {
       return buffer
     }
     // Short layers share the same generated noise pass, with distinct envelopes per weapon.
-    const pitch=[139,170,156,223,99,80,0]
-    const weight=[.73,.52,.57,.27,.78,.91,0]
+    const pitch=[139,170,156,223,99,80,208,68,0]
+    const weight=[.73,.52,.57,.27,.78,.91,.38,.84,0]
     for(const [i,id] of weaponIds.entries()) {
       const heavy=weight[i]
       synth(id,id==='blade'?.27:.39+heavy*.09,(t,n,l)=>{
@@ -54,6 +54,9 @@ export class Sound {
     synth('impact',.17,(t,n,l)=>(l*.68+n*.39)*Math.exp(-t*42))
     synth('head',.18,(t,n)=>Math.sin(t*7510)*.24*Math.exp(-t*32)+n*.16*Math.exp(-t*90))
     synth('confirm',.21,(t,n)=>Math.sin(t*3710)*.24*Math.exp(-t*27)+n*.11*Math.exp(-t*65))
+    synth('charge-planted',.44,(t)=>Math.sin(t*1697)*Math.exp(-(t%.138)*17)*.21)
+    synth('charge-defused',.33,(t)=>Math.sin(t*1232)*Math.exp(-t*8)*.24)
+    synth('equip',.18,(t,n,l)=>(l*.29+n*.13+Math.sin(t*2860)*.06)*Math.exp(-t*23))
     synth('click',.1,(t)=>Math.sin(t*2700)*Math.exp(-t*41)*.32)
     for(const [key,a,b] of [['start',330,492],['end',392,294]] as const) {
       synth(key,.67,(t)=>Math.sin(t*6.283*(t<.2?a:b))*Math.exp(-(t% .2)*13)*Math.exp(-t*2)*.38)

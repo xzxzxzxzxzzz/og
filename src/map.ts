@@ -4,6 +4,7 @@ export interface Box {
   material: Surface; solid: boolean
 }
 export type Surface = 'asphalt' | 'pavers' | 'concrete' | 'brick' | 'plaster' | 'steel' | 'rust' | 'wood' | 'dark' | 'glass' | 'stripe' | 'blue' | 'roof'
+export const dispatch={x:20,stairFoot:9,tread:.5,steps:12,deckY:2.23,deckNorth:-5,deckSouth:3}
 export const boxes: Box[] = []
 const box = (x: number,y: number,z: number,w: number,h: number,d: number,material: Surface,solid = true) =>
   boxes.push({ x,y,z,w,h,d,material,solid })
@@ -121,17 +122,17 @@ for (const [x,m,label] of [[-18,'brick','01   /   BONDED WAREHOUSE'],[18,'plaste
     for (const xOffset of [-5,5]) ledge(x+xOffset,4.8,z,.13,.62,.13,'steel')
   }
   wz(-3,left,x-2,2.95,'brick')
-  wz(3,x+2,right,2.95,'brick')
+  wz(3,x+(x>0 ? 3.5 : 2),right,2.95,'brick')
   crate(x-4,-13,2.35,2.2,1.65)
   crate(x+3,13,2.5,2.0,1.4)
 }
 
-// Dispatch mezzanine. Stair treads are individually walkable.
-box(20,2.05,-1,6,.36,8,'concrete')
-for (let step = 0; step < 12; step++) {
-  const top = (step+1)*2.23/12
-  box(20,top/2,9-(step+.5)*.5,2.35,top,.51,'concrete')
-  ledge(20,top+.006,9-step*.5-.045,2.28,.014,.05,'stripe')
+// The route graph and colliders use the same stair dimensions.
+box(dispatch.x,dispatch.deckY-.18,-1,6,.36,8,'concrete')
+for (let step=0;step<dispatch.steps;step++) {
+  const top=(step+1)*dispatch.deckY/dispatch.steps
+  box(dispatch.x,top/2,dispatch.stairFoot-(step+.5)*dispatch.tread,2.35,top,dispatch.tread+.01,'concrete')
+  ledge(dispatch.x,top+.006,dispatch.stairFoot-step*dispatch.tread-.045,2.28,.014,.05,'stripe')
 }
 for (const x of [17.05,22.94]) {
   box(x,3.14,-1,.12,.13,8,'steel')

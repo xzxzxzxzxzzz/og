@@ -24,7 +24,8 @@
           <p class="eyebrow"><i></i> OFFLINE TACTICAL FPS</p>
           <h1>Harborline<span>.</span></h1>
           <div class="menu-buttons">
-            <button class="primary menu-action" data-action="match"><i class="mode-icon team-icon" aria-hidden="true"></i><span><strong>Play</strong><small>Team deathmatch</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
+            <button class="primary menu-action" data-action="defuse"><i class="mode-icon kit-icon" aria-hidden="true"></i><span><strong>Defuse</strong><small>5v5 · two sites and round economy</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
+            <button class="menu-action" data-action="match"><i class="mode-icon team-icon" aria-hidden="true"></i><span><strong>Team deathmatch</strong><small>Timed match · fast respawn</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
             <button class="menu-action" data-action="practice"><i class="mode-icon practice-icon" aria-hidden="true"></i><span><strong>Practice</strong><small>Weapons and movement</small></span><b class="menu-arrow" aria-hidden="true"></b></button>
             <button class="menu-action" data-action="loadout"><i class="mode-icon kit-icon" aria-hidden="true"></i><span><strong>Loadout</strong><small id="home-weapon"></small></span><b class="menu-arrow" aria-hidden="true"></b></button>
           </div>
@@ -36,7 +37,7 @@
           <div class="location-caption"><span>01 Warehouse</span><span>02 Dispatch</span></div>
         </aside>
       </div>
-      <footer class="home-foot"><span>VERSION 0.2</span><span id="control-hint">WASD · MOUSE · TAB SCOREBOARD</span></footer>
+      <footer class="home-foot"><span>VERSION 0.3</span><span id="control-hint">WASD · MOUSE · TAB SCOREBOARD</span></footer>
     </section>
     <section id="hud" aria-label="Match HUD" hidden>
       <div class="score-banner">
@@ -49,23 +50,31 @@
         <button data-action="score" aria-label="Scoreboard" class="utility"><i class="list-icon" aria-hidden="true"></i></button>
         <button data-action="pause" aria-label="Pause" class="utility"><i class="pause-icon" aria-hidden="true"></i></button>
       </div>
+      <aside class="round-hud" aria-label="Round objectives" hidden>
+        <span id="round-side"></span><span id="round-balance"></span>
+        <button data-action="buy" class="utility" title="Buy (B)">Buy</button>
+        <button data-action="spectate" class="utility" title="Next teammate (F)" hidden>Next teammate</button>
+      </aside>
+      <output id="diagnostics" hidden aria-label="Performance statistics"></output>
       <ol id="feed" aria-label="Kill feed"></ol>
       <div id="scope-mask" hidden><i></i></div>
       <div id="crosshair" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div id="hit" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div id="harm" aria-hidden="true"></div>
-      <div id="status" role="status"></div>
+      <div class="action-status"><div id="status" role="status"></div><progress id="objective-progress" max="1" value="0" hidden></progress></div>
       <div class="health readout"><small>HEALTH</small><div class="health-value"><i aria-hidden="true"></i><strong id="health">100</strong></div><div class="health-track"><i></i></div></div>
       <button class="weapon-readout readout" data-action="inspect" aria-label="Inspect weapon" title="Inspect weapon (I)"><small id="weapon-name"></small><span><strong id="rounds"></strong><span id="reserve"></span></span><span class="reload-track"><i></i></span></button>
     </section>
     <div id="touch-controls" aria-label="Touch controls" hidden>
       <button data-control="move" class="control move-stick" aria-label="Movement joystick"><span class="stick-knob"></span></button>
       <button data-control="fire" class="control fire" aria-label="Fire"><span class="fire-icon"></span></button>
+      <button data-control="fireAlt" class="control fire" aria-label="Left fire" hidden><span class="fire-icon"></span></button>
       <button data-control="jump" class="control" aria-label="Jump">↑</button>
       <button data-control="crouch" class="control" aria-label="Crouch">↓</button>
       <button data-control="reload" class="control" aria-label="Reload">⟳</button>
       <button data-control="switch" class="control" aria-label="Switch weapon">⇄</button>
       <button data-control="scope" class="control" aria-label="Toggle scope">⊙</button>
+      <button data-control="interact" class="control objective-control" aria-label="Hold to plant or defuse" hidden>Plant</button>
     </div>
     <section id="panel" class="overlay panel" hidden></section>
     <section id="hud-editor" class="overlay editor" hidden>

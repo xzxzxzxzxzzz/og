@@ -2,7 +2,7 @@ export interface Weapon {
   name: string; category: string; capacity: number; reserve: number; interval: number
   reload: number; speed: number; damage: number; head: number; range: number
   spread: number; moveSpread: number; recoil: readonly number[]
-  rise: number; automatic: boolean; drop: number
+  rise: number; automatic: boolean; drop: number; pellets?: number
 }
 export const weapons = {
   ridge: { name:'Ridge 47', category:'Assault rifle', capacity:30, reserve:90, interval:.106, reload:2.32, speed:4.65, damage:36, head:3.2, range:80, spread:.003, moveSpread:.032, recoil:[0,.12,-.28,.32,.53,.8,.3,-.32,-.6,-.72], rise:.023, automatic:true, drop:.005 },
@@ -11,10 +11,19 @@ export const weapons = {
   hush: { name:'Hush 12', category:'Sidearm', capacity:12, reserve:48, interval:.212, reload:1.52, speed:5.14, damage:30, head:3.2, range:50, spread:.0036, moveSpread:.018, recoil:[.1,-.25,.16], rise:.024, automatic:false, drop:.0105 },
   marshal: { name:'Marshal .50', category:'Heavy sidearm', capacity:7, reserve:35, interval:.381, reload:1.87, speed:4.96, damage:52, head:2.45, range:63, spread:.0038, moveSpread:.037, recoil:[.1,.43,-.25], rise:.048, automatic:false, drop:.008 },
   overlook: { name:'Overlook', category:'Sniper rifle', capacity:5, reserve:20, interval:1.23, reload:2.95, speed:4.05, damage:105, head:2, range:115, spread:.022, moveSpread:.055, recoil:[.13,-.07], rise:.054, automatic:false, drop:.002 },
+  dock: { name:'Dock K9', category:'Submachine gun', capacity:30, reserve:90, interval:.078, reload:2.03, speed:5.02, damage:25, head:3.5, range:56, spread:.007, moveSpread:.019, recoil:[.07,-.24,.2,.44,-.3], rise:.015, automatic:true, drop:.021 },
+  breaker: { name:'Breaker 12', category:'Pump shotgun', capacity:7, reserve:28, interval:.83, reload:3.12, speed:4.78, damage:17, head:1.25, range:33, spread:.052, moveSpread:.021, recoil:[0,.13,-.17], rise:.056, automatic:false, drop:.04, pellets:8 },
   blade: { name:'Field Knife', category:'Melee', capacity:0, reserve:0, interval:.48, reload:0, speed:5.52, damage:52, head:1.65, range:2.05, spread:0, moveSpread:0, recoil:[0], rise:0, automatic:true, drop:0 },
 } as const satisfies Record<string,Weapon>
 export type WeaponId = keyof typeof weapons
-export const weaponIds = Object.keys(weapons) as WeaponId[]
+export const weaponIds=Object.keys(weapons) as WeaponId[]
+export const sidearms: readonly WeaponId[]=['hush','marshal']
+export const primaryChoices=weaponIds.filter(id=>id!=='blade')
+export const defusePrices={
+  ridge:2600,patrol:2800,vector:3200,hush:0,marshal:700,overlook:4500,dock:1450,breaker:1750,
+} as const satisfies Partial<Record<WeaponId,number>>
+export type Purchasable=keyof typeof defusePrices|'armor'
+
 export interface Magazine { rounds: number; reserve: number }
 export interface Arsenal {
   id: WeaponId; ammo: Record<WeaponId,Magazine>; ready: number; reloadAt: number

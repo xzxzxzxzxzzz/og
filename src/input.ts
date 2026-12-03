@@ -2,9 +2,9 @@ import { blankCommand, type Command } from './network.ts'
 import type { HudId, Settings } from './settings.ts'
 import type { WeaponId } from './weapons.ts'
 
-type Held = { type: 'move'|'aim'|'fire'|'crouch'; x: number; y: number }
+type Held = { type: 'move'|'aim'|'fire'|'crouch'|'interact'|'scope'; x: number; y: number }
 const keyCodes = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
-  'Space','KeyC','ControlLeft','KeyR','KeyI','Digit1','Digit2','Digit3','KeyQ','Tab','ShiftLeft'])
+  'Space','KeyC','ControlLeft','KeyR','KeyI','Digit1','Digit2','Digit3','KeyQ','Tab','ShiftLeft','KeyE','KeyB','KeyF'])
 
 export class Controls {
   active=false
@@ -23,9 +23,12 @@ export class Controls {
   private aimPointer: number|undefined
   private firePointer=false
   private crouchPointer=false
+  private interactPointer=false
+  private scopePointer: number|undefined
   private knob: HTMLElement
   constructor(private host: HTMLElement,private settings: Settings,
-    private cycle: ()=>WeaponId,private board: ()=>void) {
+    private cycle: ()=>WeaponId,private slot: (slot: 1|2)=>WeaponId|null,
+    private menu: (kind: 'score'|'buy'|'spectate')=>void) {
     this.knob=host.querySelector('.stick-knob')!
     host.addEventListener('pointerdown',this.down)
     host.addEventListener('pointermove',this.move)
@@ -41,8 +44,8 @@ export class Controls {
   clear() {
     this.keys.clear()
     for (const id of this.pointers.keys()) if (this.host.hasPointerCapture(id)) this.host.releasePointerCapture(id)
-    this.pointers.clear(); this.movePointer=undefined; this.aimPointer=undefined
-    this.stickX=0; this.stickY=0; this.lookX=0; this.lookY=0; this.firePointer=false; this.crouchPointer=false
+    this.pointers.clear(); this.movePointer=undefined; this.aimPointer=undefined; this.scopePointer=undefined
+    this.stickX=0; this.stickY=0; this.lookX=0; this.lookY=0; this.firePointer=false; this.crouchPointer=false; this.interactPointer=false
     this.pending=blankCommand(); this.gyroHeading=undefined; this.gyroTilt=undefined
     this.drawStick(0,0)
   }
@@ -55,10 +58,10 @@ export class Controls {
     const length=Math.max(1,Math.hypot(x,z))
     c.moveX=x/length; c.moveZ=z/length
     c.yaw=this.lookX; c.pitch=this.lookY
-    c.fire=this.firePointer; c.pressFire=p.pressFire
+    c.fire=this.firePointer; c.pressFire=p.pressFire; c.interact=this.interactPointer||this.keys.has('KeyE')
     c.jump=p.jump; c.crouch=this.crouchPointer||this.keys.has('KeyC')||this.keys.has('ControlLeft')
-    c.reload=p.reload; c.scope=p.scope; c.weapon=p.weapon; c.inspect=p.inspect
-    this.lookX=0; this.lookY=0; p.pressFire=false; p.jump=false; p.reload=false; p.scope=false; p.weapon=null; p.inspect=false
+    c.reload=p.reload; c.scope=p.scope; c.scopeTouch=p.scopeTouch; c.weapon=p.weapon; c.inspect=p.inspect
+    this.lookX=0; this.lookY=0; p.pressFire=false; p.jump=false; p.reload=false; p.scope=false; p.scopeTouch=undefined; p.weapon=null; p.inspect=false
     return c
   }
   private keyboard(pos: string,neg: string) { return Number(this.keys.has(pos)||this.keys.has(pos==='KeyD'?'ArrowRight':'ArrowUp'))-
@@ -81,10 +84,15 @@ export class Controls {
       if (this.movePointer!==undefined) return
       this.movePointer=e.pointerId; type='move'
     }
-    else if (control==='fire' || (!touch && e.button===0)) { this.pending.pressFire=true; this.firePointer=true; type='fire' }
+    else if ((control==='fire'||control==='fireAlt') || (!touch && e.button===0)) { this.pending.pressFire=true; this.firePointer=true; type='fire' }
+    else if (control==='interact') { this.interactPointer=true; type='interact' }
     else if (control==='crouch') { this.crouchPointer=true; type='crouch' }
     else if (control==='jump') this.pending.jump=true
     else if (control==='reload') this.pending.reload=true
+    else if (control==='scope' && touch && this.settings.scopeMode!=='Toggle') {
+      if (this.scopePointer!==undefined) return
+      this.scopePointer=e.pointerId; this.pending.scopeTouch='hold'; type='scope'
+    }
     else if (control==='scope' || e.button===2) this.pending.scope=true
     else if (control==='switch') this.pending.weapon=this.cycle()
     else if (this.aimPointer===undefined) { this.aimPointer=e.pointerId; type='aim' }
@@ -101,8 +109,11 @@ export class Controls {
   private move=(e: PointerEvent)=>{
     const held=this.pointers.get(e.pointerId)
     if (!this.active || !held || document.pointerLockElement===this.host) return
-    if (held.type==='aim' || (held.type==='fire' && e.pointerType==='mouse')) {
-      this.aim(e.clientX-held.x,e.clientY-held.y); held.x=e.clientX; held.y=e.clientY
+    if (held.type==='aim'||held.type==='fire'||held.type==='scope') {
+      const gain=held.type==='aim'||e.pointerType==='mouse' ? 1 :
+        this.aimPointer!==undefined ? 0 : held.type==='scope' ? 1 : this.settings.fireAim
+      if (gain) this.aim((e.clientX-held.x)*gain,(e.clientY-held.y)*gain)
+      held.x=e.clientX; held.y=e.clientY
     } else if (held.type==='move') {
       const range=42*this.settings.joystickSize*this.settings.positions.move.scale
       const x=e.clientX-held.x,y=e.clientY-held.y,len=Math.hypot(x,y)
@@ -118,7 +129,15 @@ export class Controls {
     this.pointers.delete(e.pointerId)
     if (held.type==='move') { this.movePointer=undefined; this.stickX=0; this.stickY=0; this.drawStick(0,0) }
     if (held.type==='aim') this.aimPointer=undefined
-    if (held.type==='fire') this.firePointer=[...this.pointers.values()].some(p=>p.type==='fire')
+    if (held.type==='fire') {
+      this.firePointer=[...this.pointers.values()].some(p=>p.type==='fire')
+      if (!this.firePointer&&e.type!=='pointerup') this.pending.pressFire=false
+    }
+    if (held.type==='scope') {
+      this.scopePointer=undefined
+      this.pending.scopeTouch=e.type==='pointerup'?'release':'cancel'
+    }
+    if (held.type==='interact') this.interactPointer=[...this.pointers.values()].some(p=>p.type==='interact')
     if (held.type==='crouch') this.crouchPointer=[...this.pointers.values()].some(p=>p.type==='crouch')
   }
   private mouse=(e: MouseEvent)=>{
@@ -130,12 +149,14 @@ export class Controls {
     this.keys.add(e.code)
     if (e.repeat) return
     switch(e.code) {
-      case 'Tab': this.board(); break
+      case 'Tab': this.menu('score'); break
+      case 'KeyB': this.menu('buy'); break
+      case 'KeyF': this.menu('spectate'); break
       case 'Space': this.pending.jump=true; break
       case 'KeyR': this.pending.reload=true; break
       case 'KeyI': this.inspect(); break
-      case 'Digit1': this.pending.weapon=this.settings.primary; break
-      case 'Digit2': this.pending.weapon=this.settings.secondary; break
+      case 'Digit1': this.pending.weapon=this.slot(1); break
+      case 'Digit2': this.pending.weapon=this.slot(2); break
       case 'Digit3': this.pending.weapon='blade'; break
       case 'KeyQ': this.pending.weapon=this.cycle(); break
       case 'ShiftLeft': this.pending.scope=true; break

@@ -5,7 +5,7 @@ import { View } from './render.ts'
 import { load, resetHud, save } from './settings.ts'
 import { Match, STEP, type Fighter, type Mode } from './simulation.ts'
 import { byId, host, panel, UI } from './ui.ts'
-import { weaponIds, type WeaponId } from './weapons.ts'
+import { weaponIds, defusePrices, type WeaponId, type Purchasable } from './weapons.ts'
 import { trace } from './physics.ts'
 import { PlaySurface } from './play-surface.ts'
 
@@ -14,7 +14,7 @@ const audio=new Sound(settings)
 let view: View | undefined
 let match: Match|null=null
 let playing=false
-let page: 'home'|'pause'|'loadout'|'settings'|'score'|'result'|'editor'='home'
+let page: 'home'|'pause'|'loadout'|'settings'|'score'|'result'|'editor'|'shop'='home'
 let accumulator=0,last=0,lastRender=0,deadline=0,rafGap=1/60,lastHud=0,pendingFrame=0
 let baselineFrames=0, baselineGap=Infinity, observedRefresh=60
 const ui=new UI(settings,key=>{
@@ -23,11 +23,20 @@ const ui=new UI(settings,key=>{
   if (key==='master') audio.setAmbient(playing)
   frameSoon()
 })
+function slot(slot: 1|2) {
+  if (match?.defuse) return slot===1 ? match.player.primary : match.player.secondary
+  return slot===1 ? settings.primary : settings.secondary
+}
 const control=new Controls(host,settings,()=>{
-  const slots=[settings.primary,settings.secondary,'blade'] as const
-  const current=slots.indexOf(match?.player.arm.id ?? settings.primary)
+  const first=slot(1)
+  const slots: WeaponId[]=first ? [first,slot(2)!,'blade'] : [slot(2)!,'blade']
+  const current=slots.indexOf(match?.player.arm.id ?? slots[0])
   return slots[(current+1)%slots.length]
-},()=>score())
+},slot,kind=>{
+  if (kind==='score') score()
+  else if (kind==='buy') shop()
+  else match?.nextSpectator()
+})
 
 const surface=new PlaySurface(host,()=>pause())
 
@@ -43,6 +52,18 @@ function resume() {
   audio.unlock(); audio.setAmbient(true); frameSoon()
 }
 function pause() { if (!match || !playing) return; suspend(); page='pause'; ui.pause() }
+function shop() {
+  if (!playing || !match?.canBuy() || page==='shop') return
+  control.active=false; surface.setActive(false); control.clear()
+  page='shop'
+  if (document.pointerLockElement) document.exitPointerLock?.()
+  ui.shop(match)
+}
+function closeShop() {
+  if (page!=='shop') return
+  page='home'; ui.close()
+  if (playing) { surface.setActive(true); control.active=true }
+}
 function score() { if (!match || !playing) return; suspend(); page='score'; ui.scoreboard(match) }
 function panned(f: Fighter,channel: 'gun'|'steps',key: string) {
   const local=match?.player
@@ -52,7 +73,7 @@ function panned(f: Fighter,channel: 'gun'|'steps',key: string) {
   const pan=Math.max(-1,Math.min(1,(dx*Math.cos(local.yaw)-dz*Math.sin(local.yaw))/Math.max(1,distance)))
   const dy=f.y-local.y, travel=Math.hypot(dx,dy,dz)
   const blocked=travel>.3 && trace(local.x,local.y+local.visualEye,local.z,dx/travel,dy/travel,dz/travel,travel)<travel-.09
-  const volume=(blocked?.54:1)/(1+distance*(channel==='steps'?.37:.124))
+  const volume=(blocked?.54:1)*(channel==='steps'&&f.crouched?.61:1)/(1+distance*(channel==='steps'?.37:.124))
   audio.play(key,channel,volume,pan,blocked)
 }
 function start(mode: Mode) {
@@ -70,6 +91,8 @@ function start(mode: Mode) {
       panned(f,'steps',key)
     },
     reload(f) { panned(f,'gun','reload') },
+    equip(f) { panned(f,'gun','equip') },
+    objective(kind) { audio.play(kind==='round-start'?'start':kind==='round-end'?'end':kind,'ui') },
     hit(f,v,head,killed) { ui.damage(f,v,head,killed,match!.time); if (!f.id && (head || killed)) audio.play(head ? 'head' : 'confirm','ui') },
     end() { suspend(); page='result'; ui.scoreboard(match!,true); audio.play('end','ui') },
   })
@@ -105,7 +128,10 @@ host.addEventListener('click',e=>{
   button.blur()
   audio.unlock(); audio.play('click','ui',.36)
   switch(id) {
-    case 'match': case 'practice': start(id); break
+    case 'defuse': case 'match': case 'practice': start(id); break
+    case 'buy': shop(); break
+    case 'shop-close': closeShop(); break
+    case 'spectate': match?.nextSpectator(); break
     case 'pause': pause(); break
     case 'inspect': control.inspect(); break
     case 'score': score(); break
@@ -124,6 +150,12 @@ host.addEventListener('click',e=>{
     default:
       if (id==='tab-Controls' || id==='tab-Graphics' || id==='tab-Audio' || id==='tab-Gameplay') {
         ui.settingsPanel(id.slice(4) as 'Controls'|'Graphics'|'Audio'|'Gameplay')
+      } else if (id.startsWith('purchase-')) {
+        const item=id.slice('purchase-'.length)
+        if (page==='shop' && match && (item==='armor'||Object.hasOwn(defusePrices,item))) {
+          if (match.purchase(match.player,item as Purchasable)) audio.play('equip','gun')
+          ui.shop(match)
+        }
       } else if (id.startsWith('weapon-')) {
         const [,slot,weapon]=id.split('-')
         if ((slot==='primary'||slot==='secondary') && weaponIds.includes(weapon as WeaponId)) {
@@ -144,10 +176,13 @@ function frame(now: number) {
     } else if (playing && rafGap<1/observedRefresh*.91) observedRefresh=1/rafGap
   }
   if (playing && match) {
-    accumulator+=Math.min(elapsed,.12)
+    const simulated=Math.min(elapsed,.12)
+    if (elapsed>simulated) match.advanceClock(elapsed-simulated)
+    accumulator+=simulated
     while (accumulator>=STEP && playing) {
       match.step(control.sample(),STEP); accumulator-=STEP
     }
+    if (page==='shop' && !match.canBuy()) closeShop()
     const period=settings.fps ? 1000/settings.fps : 0
     // Align the next cap to refresh boundaries and skip missed deadlines.
     if (!period || now+Math.min(2.2,rafGap*410)>=deadline) {
@@ -158,7 +193,10 @@ function frame(now: number) {
         control.queuedYaw*sensitivity,control.queuedPitch*sensitivity)
       lastRender=now
     }
-    if (now-lastHud>32) { ui.update(match,view?.fps ?? 0); lastHud=now }
+    if (now-lastHud>32) {
+      ui.update(match,view?.fps??0,settings.diagnostics ? view?.statistics(match) : undefined)
+      lastHud=now
+    }
     if (playing) frameSoon()
     else ui.update(match,view?.fps ?? 0)
   } else if (!match) {
@@ -183,11 +221,12 @@ try {
   byId('home').querySelector('.menu-buttons')?.prepend(note)
 }
 document.addEventListener('pointerlockchange',()=>{
-  if (playing && !document.pointerLockElement) pause()
+  if (playing && page!=='shop' && !document.pointerLockElement) pause()
 })
 document.addEventListener('visibilitychange',()=>{if (!document.hidden) frameSoon()})
 document.addEventListener('keydown',e=>{
   if (e.key!=='Escape') return
+  if (page==='shop') { closeShop(); return }
   if (playing) { pause(); return }
   if (page==='pause' || page==='score') resume()
 })

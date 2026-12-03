@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { block, compact, ellipsoid, tube } from './modeling.ts'
 import type { WeaponId } from './weapons.ts'
+import { canvas } from './environment.ts'
 
 const metal=(color: number,roughness: number,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
 const finish={
@@ -9,6 +10,20 @@ const finish={
   rubber:metal(0x2f3534,.92), fabric:metal(0x344849,.97), wrap:metal(0x62665a,.9),
   seam:metal(0x555c51,.86), lens:metal(0x35585c,.24,.17),
 }
+function wovenFabric() {
+  const c=canvas(64), g=c.getContext('2d')!
+  g.fillStyle='#c7c7c1'; g.fillRect(0,0,64,64)
+  for(let y=0;y<64;y+=2) for(let x=0;x<64;x+=2) {
+    const light=((x+y)%4===0?194:211)+(x*7+y*11)%13
+    g.fillStyle='rgb('+light+','+light+','+(light-4)+')'; g.fillRect(x,y,2,1)
+  }
+  const texture=new T.CanvasTexture(c)
+  texture.wrapS=texture.wrapT=T.RepeatWrapping; texture.repeat.set(3,3)
+  texture.colorSpace=T.SRGBColorSpace
+  return texture
+}
+finish.fabric.map=wovenFabric()
+finish.wrap.map=finish.fabric.map
 const forward=new T.Vector3(0,1,0)
 function limb(group: T.Group,material: T.Material,from: T.Vector3Tuple,to: T.Vector3Tuple,
   startRadius: number,endRadius: number,flatten=.88) {
@@ -78,9 +93,13 @@ export function weaponModel(id: WeaponId) {
     tube(group,finish.dark,0,.025,-.122-d/2,.016,.010)
     tip=-.132-d/2; muzzleY=.025
   } else {
-    const long=id==='overlook', compactRifle=id==='vector', ridge=id==='ridge'
+    const long=id==='overlook', compactRifle=id==='vector', ridge=id==='ridge', pump=id==='breaker', smg=id==='dock'
     const furniture=ridge?finish.wood:compactRifle||long?finish.olive:finish.dark
-    block(group,finish.anodized,0,.004,-.172,.113,.129,.374,.015)
+    block(group,finish.anodized,0,.004,-.172,smg?.097:.113,pump?.10:.129,.374,.015)
+    if (ridge) {
+      tube(group,finish.dark,0,.046,-.192,.056,.345)
+      block(group,finish.anodized,0,.053,-.192,.109,.045,.336,.017)
+    }
     block(group,finish.dark,0,.074,-.178,.102,.034,.379,.007)
     const stockLength=compactRifle?.196:.255
     block(group,furniture,0,-.018,.104,.098,.133,stockLength,.015,-.10)
@@ -89,14 +108,15 @@ export function weaponModel(id: WeaponId) {
       tube(group,finish.anodized,0,.023,.105,.036,.24)
       block(group,finish.dark,0,-.063,.122,.069,.07,.207,.01,-.32)
     } else block(group,furniture,0,.04,.117,.09,.043,stockLength,.008,-.03)
-    const guard=compactRifle?.30:.26
-    block(group,furniture,0,.008,-.455,.113,.113,guard,.019)
+    const guard=compactRifle?.30:smg?.185:.26
+    const foregrip=pump?action:group
+    block(foregrip,furniture,0,.008,smg?-.40:-.455,smg?.091:.113,pump?.094:.113,guard,.019)
     for(let i=0;i<6;i++) {
-      const z=-.565+i*.036
-      for (const x of [-.057,.057]) block(group,finish.dark,x,.022,z,.004,.022,.021,.002)
-      if (!ridge) block(group,finish.anodized,0,.07,z,.092,.019,.011,.003)
+      const z=(smg?-.475:-.565)+i*(smg?.029:.036)
+      for (const x of [-.057,.057]) block(foregrip,finish.dark,x,.022,z,.004,.022,.021,.002)
+      if (!ridge && !pump) block(group,finish.anodized,0,.07,z,.092,.019,.011,.003)
     }
-    const barrel=long?.445:.246
+    const barrel=long?.445:pump?.398:smg?.098:.246
     tube(group,finish.anodized,0,muzzleY,-.61-barrel*.39,long?.025:.022,barrel)
     tip=-.61-barrel*.89
     tube(group,finish.dark,0,muzzleY,tip,long?.034:.032,.082)
@@ -108,10 +128,14 @@ export function weaponModel(id: WeaponId) {
     block(group,finish.steel,0,-.068,-.116,.019,.033,.018,.002,-.26)
     const magZ=compactRifle?.056:-.25
     magHome.set(0,-.08,magZ); magazine.position.copy(magHome)
-    block(magazine,finish.dark,0,-.056,0,.071,long?.103:.151,.104,.008,-.21)
-    if (!long) block(magazine,finish.anodized,0,-.141,.025,.071,.067,.103,.009,-.4)
-    block(magazine,finish.anodized,0,long?-.107:-.179,long?.012:.043,.078,.018,.107,.004,-.34)
-    block(magazine,finish.brass,0,.017,-.006,.024,.009,.059,.002)
+    if (pump) {
+      tube(group,finish.dark,0,-.013,-.465,.025,.485)
+      block(group,finish.dark,.048,-.008,-.148,.021,.061,.107,.005)
+      tube(magazine,finish.brass,0,0,0,.013,.073)
+    } else block(magazine,finish.dark,0,-.056,0,smg?.051:.071,long?.103:.151,smg?.077:.104,.008,smg?-.12:-.21)
+    if (!long&&!pump) block(magazine,finish.anodized,0,-.141,.025,.071,.067,.103,.009,-.4)
+    if (!pump) block(magazine,finish.anodized,0,long?-.107:-.179,long?.012:.043,.078,.018,.107,.004,-.34)
+    if (!pump) block(magazine,finish.brass,0,.017,-.006,.024,.009,.059,.002)
     const rack=compactRifle?-.30:-.13
     block(group,finish.dark,.059,.035,rack,.012,.053,.119,.005)
     block(action,finish.steel,.063,.032,rack,.01,.031,.081,.004)
@@ -124,7 +148,7 @@ export function weaponModel(id: WeaponId) {
       tube(group,finish.dark,0,.16,z+l/2,r*.94,.062)
       tube(group,finish.lens,0,.16,z+l/2+.034,r*.72,.006)
       tube(group,finish.lens,0,.16,z-l/2-.032,r*.73,.006)
-    } else {
+    } else if (!pump) {
       for(const x of [-.029,.029]) block(group,finish.anodized,x,.105,-.115,.019,.043,.051,.004)
       block(group,finish.dark,0,.101,-.614,.052,.057,.048,.004)
       block(group,finish.steel,0,.132,-.615,.016,.023,.018,.003)

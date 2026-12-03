@@ -2,6 +2,12 @@
 
 Harborline is an offline 3D tactical FPS for iPad and desktop browsers. Its original North Quay map links a bonded warehouse, customs dispatch, and an open loading yard. The project uses TypeScript, Three.js, Vite, original procedural materials, low-poly models, and synthesized Web Audio sounds.
 
+## Version 0.3
+
+Defuse adds offline 5v5 rounds on two North Quay sites. Use **Buy** or **B** for equipment, hold the objective button or **E** to plant or defuse, and use **Next teammate** or **F** to cycle spectators. Ranked-era rules that can be checked against dated sources, game-specific estimates, and the captures still needed are listed in the [historical reference](docs/historical-reference.md).
+
+Match-only browser gesture suppression covers the play area. The menu and settings can still be enlarged. On touch devices, rotating to portrait or losing focus pauses the match and releases held input. Practice settings include moving targets, first-target depth, and unlimited ammunition. Optional rendering diagnostics are in **Settings → Graphics**.
+
 ## Version 0.2
 
 North Quay has new loading aprons, wall and container details, baked directional shadows, and a route plan in the menu. Weapon inspection, staged reloads, articulated hands, and revised equipment complete the first-person presentation. Bots track last contact, fire in bursts, and seek safer respawns. Crouch and movement affect accuracy, and the crosshair can indicate movement spread.
@@ -12,8 +18,8 @@ The November 2020 update described clearer settings and a map with open lanes an
 
 Open [the GitHub Pages project](https://xzxzxzxzxzzz.github.io/og/) after deployment finishes. Use a current Safari on iPad and turn the device to landscape. The first visit needs an internet connection. Once the service worker finishes caching the game, it can start offline from the same URL.
 
-- **Play** starts a timed Harbor versus Customs team deathmatch. Kills award points and defeated operatives respawn. Bot count and match length take effect when a match starts.
-- **Practice** gives you the same map with stationary targets that respawn. Switch your primary and sidearm in **Loadout**. Every loadout carries a knife.
+- **Team deathmatch** starts a timed Harbor versus Customs match. Kills award points and defeated operatives respawn. Bot count and match length take effect when a match starts.
+- **Practice** gives you the same map with respawning targets. Switch your primary and sidearm in **Loadout**. Every loadout carries a knife.
 - **Touch**. Move with the left joystick, swipe the right half to aim, and hold fire with another finger. Hold crouch for a smaller profile and a steadier shot. The scope button appears with the Overlook sniper rifle.
 - **Keyboard and mouse**. Use WASD or arrows to move, mouse to aim and fire, Space to jump, C or Ctrl to crouch, R to reload, 1–3 or Q to switch, right-click or left Shift to scope, I to inspect the equipped weapon, Tab for scores and Esc to pause. Touch players can inspect by tapping the ammo readout. Mouse aim uses pointer lock where supported and click-drag elsewhere.
 - **HUD editing**. Open **Settings → Controls → Edit HUD layout**, drag a control, and use the selected-size slider if needed. Changes save automatically in the current browser profile.
@@ -63,6 +69,6 @@ The Vite build uses relative URLs and the installable web app scopes its service
 - `art.ts`, `environment.ts`, `models.ts`, `viewmodel.ts` and `render.ts` handle original geometry, textures, animation and lighting. The map uses spatial batches, actors share geometry per team, and effects share pooled instance buffers. Dynamic resolution uses a pixel budget and adapts against the refresh rate sampled from the idle menu.
 - `input.ts`, `ui.ts`, `settings.ts` and `audio.ts` handle platform input, HUD, local configuration and sound. `network.ts` defines sequenced commands and snapshot transport contracts for a future authority. Replication, prediction/reconciliation, matchmaking and accounts are future work.
 
-First follow-up should validate 60 and 120 FPS, frame pacing, thermal behavior, motion aiming and Home Screen installation on physical iPads. Competitive playtesting should then tune aim sensitivity, recoil, spawn selection and route balance. Bot navigation currently uses the ground-level graph. The mezzanine is available to players. Testing on physical iPads is needed for sustained 60–120 FPS and thermal measurements.
+First follow-up should validate 60 and 120 FPS, frame pacing, thermal behavior, motion aiming and Home Screen installation on physical iPads. Competitive playtesting should then tune aim sensitivity, recoil, spawn selection and route balance. The Dispatch stairway and mezzanine are connected to the bot navigation graph. Testing on physical iPads is needed for sustained 60–120 FPS and thermal measurements.
 
 Harborline is an independent game with original assets and an original map. It has no affiliation with Critical Ops.

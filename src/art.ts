@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { boxes, signs, type Surface } from './map.ts'
 import { canvas } from './environment.ts'
+import { block,compact,tube } from './modeling.ts'
 
 const palette: Record<Surface,string> = {
   asphalt:'#757b78',pavers:'#9a9f98',concrete:'#b8b9af',brick:'#a08271',plaster:'#c3bda1',steel:'#69777c',
@@ -101,6 +102,39 @@ function materialTexture(surface: Surface,dimension: number) {
   map.anisotropy=dimension>128 ? 4 : 1
   return map
 }
+function addQuayFixtures(scene: T.Scene) {
+  const iron=new T.MeshLambertMaterial({color:0x576368})
+  const conduit=new T.MeshLambertMaterial({color:0x8a9491})
+  const dark=new T.MeshLambertMaterial({color:0x333f40})
+  const armature=new T.MeshLambertMaterial({color:0x969578})
+  const glass=new T.MeshLambertMaterial({color:0xb9c5b4})
+  const baked=new T.MeshLambertMaterial({vertexColors:true})
+  for (const [house,light] of [[-18,-.4],[18,.55]] as const) {
+    const group=new T.Group()
+    for (const z of [-13,-4,4,13]) {
+      // Raised service trusses, conduit and inward-facing utility lights.
+      block(group,iron,house,5.12,z,13.3,.128,.095)
+      for (const dx of [-5.6,-3,0,3,5.6]) block(group,iron,house+dx,5.0,z,.228,.118,.258)
+      block(group,dark,house+light,4.86,z,1.50,.128,.217,.018)
+      block(group,glass,house+light,4.784,z,1.31,.032,.167,.006)
+      for (const side of [-1,1]) {
+        const wall=house+side*6.72
+        block(group,conduit,wall,4.03,z,.074,2.0,.077,.012)
+        block(group,armature,wall+side*-.029,3.17,z,.112,.19,.211,.016)
+        block(group,dark,wall+side*-.093,3.17,z,.048,.072,.084,.006)
+      }
+    }
+    for (const z of [-16,-5,5,16]) {
+      const x=house+(house<0?7:-7)
+      const face=house<0?1:-1
+      tube(group,conduit,x+face*.304,4.44,z,.048,2.79)
+      for (const end of [-1,1]) tube(group,dark,x+face*.304,4.44,z+end*1.05,.063,.076)
+      block(group,iron,x+face*.26,4.39,z+.77,.183,.049,.117)
+    }
+    compact(group,baked)
+    scene.add(group)
+  }
+}
 export function createMap(scene: T.Scene) {
   const materials = new Map<Surface,T.MeshLambertMaterial>()
   const batches = new Map<string,{ material: Surface; geometry: T.BufferGeometry[] }>()
@@ -148,6 +182,7 @@ export function createMap(scene: T.Scene) {
     const mesh=new T.Mesh(new T.PlaneGeometry(s.width,s.width*86/512),new T.MeshBasicMaterial({map}))
     mesh.position.set(s.x,s.y,s.z); mesh.rotation.y=s.yaw; scene.add(mesh)
   }
+  addQuayFixtures(scene)
   let last=-1
   return (quality: number) => {
     if (quality===last) return

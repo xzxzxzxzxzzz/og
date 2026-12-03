@@ -1,4 +1,5 @@
 import { boxes, spawns } from './map.ts'
+import { sites } from './defuse.ts'
 
 /** Draw the route plan from North Quay's actual ground-level collision geometry. */
 export function drawMapPreview(canvas: HTMLCanvasElement) {
@@ -27,4 +28,9 @@ export function drawMapPreview(canvas: HTMLCanvasElement) {
   ctx.fillStyle='#afc2bf'; ctx.font='700 9px sans-serif'; ctx.textAlign='center'
   ctx.fillText('01',ox-18*scale,oz)
   ctx.fillText('02',ox+18*scale,oz)
+  for (const site of sites) {
+    const x=ox+site.x*scale, z=oz+site.z*scale
+    ctx.fillStyle='#bd9a67'; ctx.fillRect(x-4,z-4,8,8)
+    ctx.fillStyle='#18282d'; ctx.fillText(site.id,x,z+3)
+  }
 }
