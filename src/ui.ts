@@ -125,10 +125,12 @@ export class UI {
     const computed=getComputedStyle(document.documentElement)
     const left=Math.max(4,parseFloat(computed.getPropertyValue('--safe-left')) || 4)/host.clientWidth*100
     const right=Math.max(4,parseFloat(computed.getPropertyValue('--safe-right')) || 4)/host.clientWidth*100
+    const top=Math.max(0,parseFloat(computed.getPropertyValue('--safe-top')) || 0)/host.clientHeight*100
+    const bottom=Math.max(0,parseFloat(computed.getPropertyValue('--safe-bottom')) || 0)/host.clientHeight*100
     for (const id of hudIds) {
       const p=this.settings.positions[id], el=items[id], size=this.size(id), [mx,my]=this.limits(id)
       el.style.left=Math.max(mx+left,Math.min(100-mx-right,p.x))+'%'
-      el.style.top=Math.max(my,Math.min(100-my,p.y))+'%'
+      el.style.top=Math.max(my+top,Math.min(100-my-bottom,p.y))+'%'
       el.style.width=size+'px'; el.style.height=size+'px'
       el.style.opacity=editor.hidden ? String(this.settings.opacity) : '1'
     }

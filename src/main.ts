@@ -7,6 +7,7 @@ import { Match, STEP, type Fighter, type Mode } from './simulation.ts'
 import { byId, host, panel, UI } from './ui.ts'
 import { weaponIds, type WeaponId } from './weapons.ts'
 import { trace } from './physics.ts'
+import { PlaySurface } from './play-surface.ts'
 
 const settings=load()
 const audio=new Sound(settings)
@@ -28,15 +29,17 @@ const control=new Controls(host,settings,()=>{
   return slots[(current+1)%slots.length]
 },()=>score())
 
+const surface=new PlaySurface(host,()=>pause())
+
 function frameSoon() { if (!pendingFrame) pendingFrame=requestAnimationFrame(frame) }
 function suspend() {
-  playing=false; control.active=false; control.clear()
+  playing=false; surface.setActive(false); control.active=false; control.clear()
   if (document.pointerLockElement) document.exitPointerLock?.()
   audio.setAmbient(false)
 }
 function resume() {
   if (!match || match.ended) return
-  ui.close(); page='home'; playing=true; control.active=true; accumulator=0; last=0; lastRender=0; deadline=0
+  ui.close(); page='home'; playing=true; surface.setActive(true); control.active=true; accumulator=0; last=0; lastRender=0; deadline=0
   audio.unlock(); audio.setAmbient(true); frameSoon()
 }
 function pause() { if (!match || !playing) return; suspend(); page='pause'; ui.pause() }
@@ -182,7 +185,7 @@ try {
 document.addEventListener('pointerlockchange',()=>{
   if (playing && !document.pointerLockElement) pause()
 })
-document.addEventListener('visibilitychange',()=>{if (document.hidden) pause(); else frameSoon()})
+document.addEventListener('visibilitychange',()=>{if (!document.hidden) frameSoon()})
 document.addEventListener('keydown',e=>{
   if (e.key!=='Escape') return
   if (playing) { pause(); return }

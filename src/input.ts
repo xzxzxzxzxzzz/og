@@ -20,6 +20,7 @@ export class Controls {
   private gyroTilt?: number
   private gyroAttached=false
   private movePointer: number|undefined
+  private aimPointer: number|undefined
   private firePointer=false
   private crouchPointer=false
   private knob: HTMLElement
@@ -40,7 +41,7 @@ export class Controls {
   clear() {
     this.keys.clear()
     for (const id of this.pointers.keys()) if (this.host.hasPointerCapture(id)) this.host.releasePointerCapture(id)
-    this.pointers.clear(); this.movePointer=undefined
+    this.pointers.clear(); this.movePointer=undefined; this.aimPointer=undefined
     this.stickX=0; this.stickY=0; this.lookX=0; this.lookY=0; this.firePointer=false; this.crouchPointer=false
     this.pending=blankCommand(); this.gyroHeading=undefined; this.gyroTilt=undefined
     this.drawStick(0,0)
@@ -86,7 +87,8 @@ export class Controls {
     else if (control==='reload') this.pending.reload=true
     else if (control==='scope' || e.button===2) this.pending.scope=true
     else if (control==='switch') this.pending.weapon=this.cycle()
-    else type='aim'
+    else if (this.aimPointer===undefined) { this.aimPointer=e.pointerId; type='aim' }
+    else return
     e.preventDefault()
     if (type) {
       this.pointers.set(e.pointerId,{type,x:e.clientX,y:e.clientY})
@@ -115,6 +117,7 @@ export class Controls {
     if (!held) return
     this.pointers.delete(e.pointerId)
     if (held.type==='move') { this.movePointer=undefined; this.stickX=0; this.stickY=0; this.drawStick(0,0) }
+    if (held.type==='aim') this.aimPointer=undefined
     if (held.type==='fire') this.firePointer=[...this.pointers.values()].some(p=>p.type==='fire')
     if (held.type==='crouch') this.crouchPointer=[...this.pointers.values()].some(p=>p.type==='crouch')
   }

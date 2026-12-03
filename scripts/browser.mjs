@@ -116,6 +116,16 @@ try {
   const after=await pad.locator('[data-control=jump]').boundingBox()
   assert.ok(after.x<before.x-36,'HUD layout should persist across reload')
   await waitText(pad,'rounds','30')
+  assert.equal(await pad.evaluate(()=>{
+    const game=document.getElementById('game')
+    const blocked=['gesturestart','gesturechange','dblclick','contextmenu','selectstart','touchmove']
+      .every(type=>!game.dispatchEvent(new Event(type,{bubbles:true,cancelable:true})))
+    return blocked && getComputedStyle(game).touchAction==='none'
+  }),true)
+  await pad.getByRole('button',{name:'Pause',exact:true}).tap()
+  await pad.getByRole('heading',{name:'Paused'}).waitFor()
+  assert.equal(await pad.evaluate(()=>document.getElementById('game').dispatchEvent(new Event('gesturestart',{bubbles:true,cancelable:true}))),true)
+  await pad.getByRole('button',{name:'Resume',exact:true}).tap()
 
   if (!safari) {
     const cdp=await mobile.newCDPSession(pad)
@@ -128,6 +138,15 @@ try {
     const aim={x:678,y:320,id:3}
     const point=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
     await pad.screenshot({path:'artifacts/ipad-practice.png'})
+    const scale=await pad.evaluate(()=>visualViewport.scale)
+    await point('touchStart',[{x:516,y:167,id:5},{x:600,y:167,id:6}])
+    await point('touchMove',[{x:459,y:167,id:5},{x:668,y:167,id:6}])
+    await point('touchEnd',[])
+    assert.equal(await pad.evaluate(()=>visualViewport.scale),scale)
+    // Reset the view after the pinch probe also exercised the aim owner.
+    await menu(pad,'Pause')
+    await menu(pad,'Restart match')
+    await waitText(pad,'rounds','30')
     await point('touchStart',[aim])
     await point('touchMove',[{...aim,x:aim.x-121}])
     await point('touchEnd',[])
@@ -149,7 +168,15 @@ try {
     await pad.getByRole('button',{name:'Reload',exact:true}).tap()
     await waitText(pad,'rounds','30')
     assert.notEqual(await pad.locator('#reserve').textContent(),initial)
-    console.log('iPad simulation: swipe-to-headshot, three simultaneous touch contacts, held fire, reload and HUD layout persistence passed.')
+    await point('touchStart',[fire])
+    await pad.evaluate(()=>window.dispatchEvent(new Event('blur')))
+    await pad.getByRole('heading',{name:'Paused'}).waitFor()
+    await point('touchEnd',[])
+    await menu(pad,'Resume')
+    const afterBlur=await pad.locator('#rounds').textContent()
+    await pad.waitForTimeout(350)
+    assert.equal(await pad.locator('#rounds').textContent(),afterBlur)
+    console.log('iPad simulation: pinch suppression, interrupted fire, swipe-to-headshot, three simultaneous touch contacts, held fire, reload and HUD layout persistence passed.')
   }
   await pad.setViewportSize({width:844,height:390})
   await pad.waitForFunction(()=>{
@@ -165,6 +192,7 @@ try {
   await pad.getByText('Rotate to landscape').waitFor()
   await pad.setViewportSize({width:1194,height:834})
   await pad.locator('#rotate').waitFor({state:'hidden'})
+  await pad.getByRole('heading',{name:'Paused'}).waitFor()
   await pad.waitForFunction(()=>!!navigator.serviceWorker.controller)
   testingOffline=true
   if (fixture) {
